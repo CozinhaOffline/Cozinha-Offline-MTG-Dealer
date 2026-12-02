@@ -127,7 +127,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 28/11</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 01/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -308,9 +308,11 @@
       <div style="margin-bottom:0.8rem;">
         <button class="secondary small" id="btnViewSimple" onclick="setViewMode('simple')">Visão Simples</button>
         <button class="secondary small" id="btnViewDetail" onclick="setViewMode('detail')">Visão Detalhada</button>
+        <button class="secondary small" id="btnViewGrid" onclick="setViewMode('grid')">Visão em Grade</button>
       </div>
       <div id="estoqueStats" class="stats"></div>
       <div id="estoquePager" style="display:flex;gap:0.6rem;align-items:center;margin:0.3rem 0;"></div>
+      <div id="estoqueGrade" class="vitrine-grid" style="display:none;"></div>
       <div id="tableContainer">
         <table id="estoqueTable">
           <thead>
@@ -2489,6 +2491,12 @@ function setViewMode(mode) {
   viewMode = mode;
   document.getElementById('btnViewSimple').style.fontWeight = mode === 'simple' ? '700' : '400';
   document.getElementById('btnViewDetail').style.fontWeight = mode === 'detail' ? '700' : '400';
+  const g = document.getElementById('btnViewGrid');
+  if (g) g.style.fontWeight = mode === 'grid' ? '700' : '400';
+  const tabela = document.getElementById('tableContainer');
+  const grade = document.getElementById('estoqueGrade');
+  if (tabela) tabela.style.display = mode === 'grid' ? 'none' : '';
+  if (grade) grade.style.display = mode === 'grid' ? 'flex' : 'none';
   renderEstoque();
 }
 
@@ -2557,6 +2565,19 @@ function renderEstoque() {
       : '';
   }
 
+  if (viewMode === 'grid') {
+    thead.innerHTML = '';
+    tbody.innerHTML = '';
+    const grade = document.getElementById('estoqueGrade');
+    const fatia = filtered.slice(inicio, fim);
+    if (grade) {
+      grade.innerHTML = fatia.map(htmlTileEstoque).join('');
+      carregarScans(fatia, grade);
+    }
+    atualizarResumo();
+    return;
+  }
+
   const frag = document.createDocumentFragment();
   for (let i = inicio; i < fim; i++) {
     const c = filtered[i];
@@ -2604,6 +2625,16 @@ function renderEstoque() {
     };
   });
   atualizarResumo();
+}
+
+function htmlTileEstoque(c) {
+  const pronto = typeof imagemScan === 'function' ? imagemScan(c, 'small') : '';
+  return '<div class="vitrine-tile card-name" data-nome="' + esc(c.nome) + '" data-set="' + esc(c.setCode || '') + '" data-setcode="' + esc(c.setCode || '') + '" data-scryfall="' + esc(c.scryfallId || '') + '">' +
+    '<img class="scan-carta" alt="' + esc(c.nome) + '" data-nome="' + esc(c.nome) + '" data-setcode="' + esc(c.setCode || '') + '" data-scryfall="' + esc(c.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">' +
+    (c.extras ? '<div class="extras-tag">' + esc(c.extras) + '</div>' : '') +
+    '<div class="nome">' + (parseInt(c.qtd, 10) || 1) + '× ' + esc(c.nome) + '</div>' +
+    '<div class="muted">' + esc((c.setCode || c.set || '').toString().toUpperCase()) + '</div>' +
+    '<div class="preco">' + formatMoney(c.pvs) + '</div></div>';
 }
 
 function removerLinha(i) {
@@ -6180,6 +6211,7 @@ function definirModoVitrine(modo) {
   if (box && box.style.display === 'block' && vitrineDeckAberto) {
     box.innerHTML = '<p class="muted" style="margin-top:0;">Cozinha Offline Store</p>' + htmlDeckVitrine(vitrineDeckAberto, true);
     marcarBotoesVitrine();
+    carregarScans(vitrineDeckAberto.itens, box);
     return;
   }
   pintarVitrine();
@@ -6190,25 +6222,11 @@ function comandanteDoDeck(deck) {
   return itens.find(it => (it.funcao || it.categoria) === 'Comandante') || null;
 }
 
-function arteComandante(deck) {
-  const c = comandanteDoDeck(deck);
-  if (!c || !c.nome) return '';
-  const set = String(c.setCode || '').trim();
-  if (/^[a-zA-Z0-9]{3,6}$/.test(set)) {
-    return 'https://api.scryfall.com/cards/named?format=image&version=art_crop&exact=' + encodeURIComponent(c.nome) + '&set=' + encodeURIComponent(set.toLowerCase());
-  }
-  return 'https://api.scryfall.com/cards/named?format=image&version=art_crop&exact=' + encodeURIComponent(c.nome);
-}
-
 function htmlPastaVitrine(deck) {
   const nome = esc(deck.nome || 'Deck');
   const qtd = (deck.itens || []).reduce((s, it) => s + (parseInt(it.qtd, 10) || 1), 0);
   const total = deck.total != null ? deck.total : totalDeck(deck);
-  const arte = arteComandante(deck).replace(/'/g, '');
-  const bg = arte
-    ? "background-image:linear-gradient(rgba(18,22,28,0.75),rgba(18,22,28,0.75)),url('" + arte + "');background-size:cover;background-position:center;"
-    : 'background:#1b2330;';
-  return '<div onclick="abrirPastaVitrine(\'' + deck.id + '\')" style="position:relative;display:inline-block;width:200px;min-height:124px;margin:0.4rem;padding:1rem;border-radius:10px;cursor:pointer;border:1px solid var(--borda);vertical-align:top;' + bg + '">' +
+  return '<div data-pasta-deck="' + deck.id + '" onclick="abrirPastaVitrine(\'' + deck.id + '\')" style="position:relative;display:inline-block;width:200px;min-height:124px;margin:0.4rem;padding:1rem;border-radius:10px;cursor:pointer;border:1px solid var(--borda);vertical-align:top;background:#1b2330;">' +
     '<div style="font-weight:600;color:var(--azul);">' + nome + '</div>' +
     '<div class="muted">' + qtd + ' cartas</div>' +
     '<div class="muted">' + formatMoney(total) + '</div></div>';
@@ -6230,12 +6248,14 @@ function pintarVitrine() {
   if (!vitrineCache.length) { el.innerHTML = '<p class="muted">Nenhum deck na vitrine ainda.</p>'; return; }
   if (!vitrinePastaId) {
     el.innerHTML = vitrineCache.map(htmlPastaVitrine).join('');
+    carregarFundosVitrine(el);
     return;
   }
   const deck = vitrineCache.find(d => d.id === vitrinePastaId);
   if (!deck) { vitrinePastaId = null; pintarVitrine(); return; }
   el.innerHTML = '<button class="secondary small" type="button" onclick="fecharPastaVitrine()">Voltar</button>' + htmlDeckVitrine(deck, false);
   marcarBotoesVitrine();
+  carregarScans(deck.itens, el);
 }
 
 function htmlCartaVitrine(it) {
@@ -6245,9 +6265,9 @@ function htmlCartaVitrine(it) {
   if (vitrineModo === 'lista') {
     return '<div class="vitrine-linha card-name"' + attrs + '><span class="esq">' + q + ' ' + esc(it.nome) + '</span><span class="preco">' + (preco == null ? '—' : formatMoney(preco)) + '</span></div>';
   }
-  const fb = srcCarta(it, 'id').replace(/"/g, '').replace(/'/g, '');
+  const pronto = imagemScan(it, 'small');
   let html = '<div class="vitrine-tile card-name"' + attrs + '>';
-  html += '<img alt="' + esc(it.nome) + '" src="' + srcCarta(it, 'set') + '" onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + fb + '\';}">';
+  html += '<img class="scan-carta" alt="' + esc(it.nome) + '" data-nome="' + esc(it.nome) + '" data-setcode="' + esc(it.setCode || '') + '" data-scryfall="' + esc(it.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">';
   if (it.extras) html += '<div class="extras-tag">' + esc(it.extras) + '</div>';
   html += '<div class="nome">' + (q > 1 ? q + '× ' : '') + esc(it.nome) + '</div>';
   html += '<div class="preco">' + (preco == null ? '—' : formatMoney(preco)) + '</div></div>';
@@ -6311,6 +6331,7 @@ async function abrirDeckPublico(id) {
     if (!r.ok) { box.innerHTML = '<h2>Deck indisponível</h2><p>Este link não está mais na vitrine.</p>'; return; }
     vitrineDeckAberto = deck;
     box.innerHTML = '<p class="muted" style="margin-top:0;">Cozinha Offline Store</p>' + htmlDeckVitrine(deck, true);
+    carregarScans(deck.itens, box);
   } catch (e) {
     box.innerHTML = '<p>Não consegui abrir este deck.</p>';
   }
@@ -6332,39 +6353,123 @@ function gruposVitrine(deck) {
   }).map(f => ({ funcao: f, itens: grupos.get(f) }));
 }
 
-function srcCarta(it, modo) {
-  const nome = encodeURIComponent(it.nome || '');
-  const set = String(it.setCode || '').trim().toLowerCase();
-  const id = String(it.scryfallId || '');
-  if (modo === 'id' && id.length > 10) return 'https://api.scryfall.com/cards/' + encodeURIComponent(id) + '?format=image&version=small';
-  if (modo !== 'id' && /^[a-z0-9]{3,6}$/.test(set)) {
-    return 'https://api.scryfall.com/cards/named?format=image&version=small&exact=' + nome + '&set=' + encodeURIComponent(set);
-  }
-  if (id.length > 10) return 'https://api.scryfall.com/cards/' + encodeURIComponent(id) + '?format=image&version=small';
-  return 'https://api.scryfall.com/cards/named?format=image&version=small&exact=' + nome;
+const cacheScan = new Map();
+let filaScan = Promise.resolve();
+
+function idScryfallOk(id) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || '').trim());
 }
 
-async function cartaScryfallDaVersao(card) {
-  const nome = card.nome || '';
-  const setCode = String(card.setCode || '').trim().toLowerCase();
-  if (/^[a-z0-9]{3,6}$/.test(setCode)) {
-    const r = await fetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(nome) + '&set=' + encodeURIComponent(setCode));
-    if (r.ok) return r.json();
-  }
-  const edicao = String(card.set || '').trim();
-  if (edicao.length > 3) {
-    const q = '!"' + nome.replace(/"/g, '') + '" e:"' + edicao.replace(/"/g, '') + '"';
-    const r = await fetch('https://api.scryfall.com/cards/search?unique=prints&q=' + encodeURIComponent(q));
-    if (r.ok) {
-      const data = await r.json();
-      if (data.data && data.data[0]) return data.data[0];
+function urlCdnScan(id, versao) {
+  const s = String(id).toLowerCase();
+  return 'https://cards.scryfall.io/' + (versao || 'small') + '/front/' + s.charAt(0) + '/' + s.charAt(1) + '/' + s + '.jpg';
+}
+
+function chaveScan(nome, setCode) {
+  const set = String(setCode || '').trim().toLowerCase();
+  return normNome(nome) + '|' + (/^[a-z0-9]{3,6}$/.test(set) ? set : '');
+}
+
+function guardarScan(card) {
+  const face = card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris;
+  const img = (card.image_uris && (card.image_uris.small || card.image_uris.normal))
+    || (face && (face.small || face.normal))
+    || (idScryfallOk(card.id) ? urlCdnScan(card.id, 'small') : '');
+  if (!img || !card.name) return;
+  const nome = normNome(card.name);
+  cacheScan.set(nome + '|' + (card.set || ''), img);
+  if (!cacheScan.has(nome + '|')) cacheScan.set(nome + '|', img);
+}
+
+function imagemScan(card, versao) {
+  if (!card || !card.nome) return '';
+  if (idScryfallOk(card.scryfallId)) return urlCdnScan(card.scryfallId, versao || 'small');
+  const url = cacheScan.get(chaveScan(card.nome, card.setCode)) || cacheScan.get(normNome(card.nome) + '|') || '';
+  if (!url) return '';
+  const v = versao || 'small';
+  if (v === 'small' || url.indexOf('/small/') < 0) return url;
+  return url.replace('/small/', '/' + v + '/');
+}
+
+async function resolverScans(cartas) {
+  const faltam = [];
+  const visto = new Set();
+  (cartas || []).forEach(c => {
+    if (!c || !c.nome || idScryfallOk(c.scryfallId)) return;
+    const k = chaveScan(c.nome, c.setCode);
+    if (cacheScan.has(k) || visto.has(k)) return;
+    visto.add(k);
+    faltam.push({ nome: c.nome, setCode: c.setCode || '' });
+  });
+  for (let i = 0; i < faltam.length; i += 75) {
+    const fatia = faltam.slice(i, i + 75);
+    const comSet = fatia.filter(c => /^[a-z0-9]{3,6}$/.test(String(c.setCode || '').trim().toLowerCase()));
+    if (comSet.length) {
+      const data = await scryfallJson('https://api.scryfall.com/cards/collection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifiers: comSet.map(c => ({ name: c.nome, set: String(c.setCode).trim().toLowerCase() })) })
+      });
+      (data && data.data || []).forEach(guardarScan);
     }
+    const nomes = [];
+    const vn = new Set();
+    fatia.forEach(c => {
+      if (cacheScan.get(chaveScan(c.nome, c.setCode))) return;
+      const n = normNome(c.nome);
+      if (!n || vn.has(n) || cacheScan.has(n + '|')) return;
+      vn.add(n);
+      nomes.push(c.nome);
+    });
+    if (nomes.length) {
+      const data = await scryfallJson('https://api.scryfall.com/cards/collection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifiers: nomes.map(nome => ({ name: nome })) })
+      });
+      (data && data.data || []).forEach(guardarScan);
+    }
+    fatia.forEach(c => {
+      const k = chaveScan(c.nome, c.setCode);
+      if (!cacheScan.has(k)) cacheScan.set(k, cacheScan.get(normNome(c.nome) + '|') || '');
+    });
+    if (i + 75 < faltam.length) await esperar(80);
   }
-  if (card.scryfallId && String(card.scryfallId).length > 10) {
-    const r = await fetch('https://api.scryfall.com/cards/' + encodeURIComponent(card.scryfallId));
-    if (r.ok) return r.json();
-  }
-  return null;
+}
+
+function preencherScans(raiz) {
+  if (!raiz) return;
+  raiz.querySelectorAll('img.scan-carta').forEach(img => {
+    const url = imagemScan({
+      nome: img.dataset.nome,
+      setCode: img.dataset.setcode || '',
+      scryfallId: img.dataset.scryfall || ''
+    }, 'small');
+    if (url) img.src = url;
+  });
+}
+
+function carregarScans(cartas, raiz) {
+  preencherScans(raiz);
+  filaScan = filaScan.then(async () => {
+    await resolverScans(cartas);
+    preencherScans(raiz);
+  }).catch(() => {});
+}
+
+async function carregarFundosVitrine(raiz) {
+  const comandantes = vitrineCache.map(comandanteDoDeck).filter(Boolean);
+  await resolverScans(comandantes);
+  if (!raiz) return;
+  raiz.querySelectorAll('[data-pasta-deck]').forEach(el => {
+    const deck = vitrineCache.find(d => d.id === el.dataset.pastaDeck);
+    const c = deck && comandanteDoDeck(deck);
+    const url = c && imagemScan(c, 'art_crop');
+    if (!url) return;
+    el.style.backgroundImage = "linear-gradient(rgba(18,22,28,0.75),rgba(18,22,28,0.75)),url('" + url + "')";
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
+  });
 }
 
 const NOME_PAPEL = { admin: 'Administrador', socio: 'Sócio', cliente: 'Cliente' };
@@ -6581,32 +6686,14 @@ document.addEventListener('mouseover', async function(e) {
     posicionar();
 
     try {
-      let data = null;
-      if (card.vitrine) data = await cartaScryfallDaVersao(card);
-      else {
-        let url;
-        if (card.scryfallId && card.scryfallId.length > 10) {
-          url = `https://api.scryfall.com/cards/${card.scryfallId}`;
-        } else {
-          url = `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(nome)}`;
-          let setParam = card.setCode || '';
-          if (!setParam && card.set) {
-            const m = String(card.set).match(/\(([a-z0-9]{3,5})\)/i);
-            if (m) setParam = m[1].toLowerCase();
-          }
-          if (setParam && setParam.length >= 3) url += `&set=${encodeURIComponent(setParam)}`;
-        }
-        const resp = await fetch(url);
-        if (resp.ok) data = await resp.json();
-      }
-      const img = data && (data.image_uris?.normal || data.card_faces?.[0]?.image_uris?.normal);
+      if (!imagemScan(card, 'normal')) await resolverScans([card]);
+      const img = imagemScan(card, 'normal');
       if (img) {
-        const setInfo = data.set_name ? `<br><span class="muted">${data.set_name} (${String(data.set || '').toUpperCase()})</span>` : '';
-        cardPopup.innerHTML = `<img src="${img}" alt="${nome}" onload="this.closest('.card-popup') && window.__repositionPopup && window.__repositionPopup()">` + linhaCardPopup(card, setInfo);
+        cardPopup.innerHTML = `<img src="${img}" alt="${nome}" onload="this.closest('.card-popup') && window.__repositionPopup && window.__repositionPopup()">` + linhaCardPopup(card);
         window.__repositionPopup = posicionar;
         setTimeout(posicionar, 50);
       } else {
-        cardPopup.innerHTML = linhaCardPopup(card) + '<br><span class="muted">Imagem desta edição indisponível</span>';
+        cardPopup.innerHTML = linhaCardPopup(card) + '<br><span class="muted">Imagem indisponível</span>';
       }
     } catch (err) {
       cardPopup.innerHTML = linhaCardPopup(card) + '<br><span class="muted">Imagem indisponível</span>';
