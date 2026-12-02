@@ -127,7 +127,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 01/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 02/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -650,6 +650,7 @@
 </div>
 
 <script>
+
 const jsPDF = (window.jspdf && window.jspdf.jsPDF) || null;
 let usuarioAtual = null;
 const ABAS_POR_PAPEL = {
@@ -2630,7 +2631,7 @@ function renderEstoque() {
 function htmlTileEstoque(c) {
   const pronto = typeof imagemScan === 'function' ? imagemScan(c, 'small') : '';
   return '<div class="vitrine-tile card-name" data-nome="' + esc(c.nome) + '" data-set="' + esc(c.setCode || '') + '" data-setcode="' + esc(c.setCode || '') + '" data-scryfall="' + esc(c.scryfallId || '') + '">' +
-    '<img class="scan-carta" alt="' + esc(c.nome) + '" data-nome="' + esc(c.nome) + '" data-setcode="' + esc(c.setCode || '') + '" data-scryfall="' + esc(c.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">' +
+    '<img class="scan-carta" alt="' + esc(c.nome) + '" data-nome="' + esc(c.nome) + '" data-setcode="' + esc(c.setCode || '') + '" data-edicao="' + esc(c.set || '') + '" data-scryfall="' + esc(c.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">' +
     (c.extras ? '<div class="extras-tag">' + esc(c.extras) + '</div>' : '') +
     '<div class="nome">' + (parseInt(c.qtd, 10) || 1) + '× ' + esc(c.nome) + '</div>' +
     '<div class="muted">' + esc((c.setCode || c.set || '').toString().toUpperCase()) + '</div>' +
@@ -6267,7 +6268,7 @@ function htmlCartaVitrine(it) {
   }
   const pronto = imagemScan(it, 'small');
   let html = '<div class="vitrine-tile card-name"' + attrs + '>';
-  html += '<img class="scan-carta" alt="' + esc(it.nome) + '" data-nome="' + esc(it.nome) + '" data-setcode="' + esc(it.setCode || '') + '" data-scryfall="' + esc(it.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">';
+  html += '<img class="scan-carta" alt="' + esc(it.nome) + '" data-nome="' + esc(it.nome) + '" data-setcode="' + esc(it.setCode || '') + '" data-edicao="' + esc(it.set || '') + '" data-scryfall="' + esc(it.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">';
   if (it.extras) html += '<div class="extras-tag">' + esc(it.extras) + '</div>';
   html += '<div class="nome">' + (q > 1 ? q + '× ' : '') + esc(it.nome) + '</div>';
   html += '<div class="preco">' + (preco == null ? '—' : formatMoney(preco)) + '</div></div>';
@@ -6355,6 +6356,11 @@ function gruposVitrine(deck) {
 
 const cacheScan = new Map();
 let filaScan = Promise.resolve();
+let setsScryfall = null;
+const ALIAS_SET_LIGA = {
+  '6e': '6ed', '5e': '5ed', '4e': '4ed', '3e': '3ed',
+  'cs': 'csp', 'ds': 'dst', 'di': 'dis', 'ch': 'chr', 'chb': 'chr', 'cma2': 'cma'
+};
 
 function idScryfallOk(id) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || '').trim());
@@ -6365,74 +6371,196 @@ function urlCdnScan(id, versao) {
   return 'https://cards.scryfall.io/' + (versao || 'small') + '/front/' + s.charAt(0) + '/' + s.charAt(1) + '/' + s + '.jpg';
 }
 
-function chaveScan(nome, setCode) {
-  const set = String(setCode || '').trim().toLowerCase();
-  return normNome(nome) + '|' + (/^[a-z0-9]{3,6}$/.test(set) ? set : '');
+function nomeParaBusca(nome) {
+  return String(nome || '').trim().replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ');
 }
 
-function guardarScan(card) {
+function nomeEdicaoLimpo(s) {
+  return String(s || '').replace(/\s*\([a-z0-9]{2,10}\)\s*$/i, '').trim();
+}
+
+function codigoBruto(card) {
+  return String((card && card.setCode) || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+async function carregarSetsScryfall() {
+  if (setsScryfall) return setsScryfall;
+  const porNome = new Map();
+  const codigos = new Set();
+  let url = 'https://api.scryfall.com/sets';
+  while (url) {
+    const data = await scryfallJson(url);
+    (data && data.data || []).forEach(s => {
+      if (!s || !s.code) return;
+      codigos.add(String(s.code).toLowerCase());
+      if (s.name) porNome.set(normNome(s.name), String(s.code).toLowerCase());
+    });
+    url = data && data.has_more ? data.next_page : '';
+  }
+  setsScryfall = { porNome, codigos };
+  return setsScryfall;
+}
+
+function baseDeVariante(code) {
+  if (!setsScryfall || !code) return '';
+  const prefixos = ['tfc', 'prm', 'fec', 'fe', 'bl', 'ea', 'sm', 'as', 'cb', 'pr'];
+  for (let i = 0; i < prefixos.length; i++) {
+    const p = prefixos[i];
+    if (code.indexOf(p) === 0 && code.length > p.length + 2) {
+      const resto = code.slice(p.length);
+      if (setsScryfall.codigos.has(resto)) return resto;
+    }
+  }
+  const suf = code.replace(/(pr|cb|fe)$/, '');
+  if (suf !== code && setsScryfall.codigos.has(suf)) return suf;
+  return '';
+}
+
+function codigoScryfallDe(card) {
+  if (!setsScryfall || !card) return '';
+  const nomes = [nomeEdicaoLimpo(card.set), nomeEdicaoLimpo(card.setCode)];
+  for (let i = 0; i < nomes.length; i++) {
+    if (!nomes[i] || nomes[i].length < 7) continue;
+    const code = setsScryfall.porNome.get(normNome(nomes[i]));
+    if (code) return code;
+  }
+  const bruto = codigoBruto(card);
+  if (bruto && setsScryfall.codigos.has(bruto)) return bruto;
+  if (bruto && ALIAS_SET_LIGA[bruto] && setsScryfall.codigos.has(ALIAS_SET_LIGA[bruto])) return ALIAS_SET_LIGA[bruto];
+  const base = baseDeVariante(bruto);
+  if (base) return base;
+  const m = String(card.set || '').match(/\(([a-z0-9]{3,6})\)/i);
+  if (m && setsScryfall.codigos.has(m[1].toLowerCase())) return m[1].toLowerCase();
+  return '';
+}
+
+function chavesCache(card, codigo) {
+  const nome = normNome(card.nome);
+  const chaves = [];
+  const bruto = String(card.setCode || '').trim().toLowerCase();
+  if (bruto) chaves.push(nome + '|' + bruto);
+  if (codigo) chaves.push(nome + '|' + codigo);
+  if (!bruto && !codigo) chaves.push(nome + '|');
+  return chaves;
+}
+
+function urlDaCartaScryfall(card) {
   const face = card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris;
-  const img = (card.image_uris && (card.image_uris.small || card.image_uris.normal))
+  return (card.image_uris && (card.image_uris.small || card.image_uris.normal))
     || (face && (face.small || face.normal))
     || (idScryfallOk(card.id) ? urlCdnScan(card.id, 'small') : '');
-  if (!img || !card.name) return;
-  const nome = normNome(card.name);
-  cacheScan.set(nome + '|' + (card.set || ''), img);
-  if (!cacheScan.has(nome + '|')) cacheScan.set(nome + '|', img);
+}
+
+function guardarUrl(cardPedido, url, codigo) {
+  if (!url) return;
+  chavesCache(cardPedido, codigo).forEach(k => cacheScan.set(k, url));
+}
+
+function ajustarVersao(url, versao) {
+  const v = versao || 'small';
+  if (!url || v === 'small' || url.indexOf('/small/') < 0) return url;
+  return url.replace('/small/', '/' + v + '/');
 }
 
 function imagemScan(card, versao) {
   if (!card || !card.nome) return '';
-  if (idScryfallOk(card.scryfallId)) return urlCdnScan(card.scryfallId, versao || 'small');
-  const url = cacheScan.get(chaveScan(card.nome, card.setCode)) || cacheScan.get(normNome(card.nome) + '|') || '';
-  if (!url) return '';
-  const v = versao || 'small';
-  if (v === 'small' || url.indexOf('/small/') < 0) return url;
-  return url.replace('/small/', '/' + v + '/');
+  const codigo = codigoScryfallDe(card);
+  const chaves = chavesCache(card, codigo);
+  for (let i = 0; i < chaves.length; i++) {
+    if (!cacheScan.has(chaves[i])) continue;
+    const url = cacheScan.get(chaves[i]);
+    if (url) return ajustarVersao(url, versao);
+  }
+  const temSet = !!(String(card.setCode || '').trim() || String(card.set || '').trim());
+  if (!temSet && idScryfallOk(card.scryfallId)) return urlCdnScan(card.scryfallId, versao || 'small');
+  return '';
+}
+
+async function impressaoDoSet(nome, codigo, setNome) {
+  const nomes = [nomeParaBusca(nome)];
+  if (nomes[0].indexOf('//') >= 0) nomes.push(nomes[0].split('//')[0].trim());
+  if (codigo) {
+    for (let i = 0; i < nomes.length; i++) {
+      const exata = await scryfallJson('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(nomes[i]) + '&set=' + encodeURIComponent(codigo));
+      if (exata && exata.set === codigo) return exata;
+      const fuzzy = await scryfallJson('https://api.scryfall.com/cards/named?fuzzy=' + encodeURIComponent(nomes[i]) + '&set=' + encodeURIComponent(codigo));
+      if (fuzzy && fuzzy.set === codigo) return fuzzy;
+    }
+    const q = 'set:' + codigo + ' !"' + nomes[0].replace(/"/g, '') + '"';
+    const busca = await scryfallJson('https://api.scryfall.com/cards/search?unique=prints&q=' + encodeURIComponent(q));
+    if (busca && busca.data && busca.data[0] && busca.data[0].set === codigo) return busca.data[0];
+  }
+  const edicao = nomeEdicaoLimpo(setNome);
+  if (edicao && edicao.length > 6) {
+    const q = '!"' + nomes[0].replace(/"/g, '') + '" set:"' + edicao.replace(/"/g, '') + '"';
+    const busca = await scryfallJson('https://api.scryfall.com/cards/search?unique=prints&q=' + encodeURIComponent(q));
+    if (busca && busca.data && busca.data[0]) return busca.data[0];
+  }
+  return null;
+}
+
+function mesmoNome(a, b) {
+  const x = normNome(a);
+  const y = normNome(b);
+  if (!x || !y) return false;
+  return x === y || y.indexOf(x + ' ') === 0 || x.indexOf(y + ' ') === 0;
 }
 
 async function resolverScans(cartas) {
+  await carregarSetsScryfall();
   const faltam = [];
   const visto = new Set();
   (cartas || []).forEach(c => {
-    if (!c || !c.nome || idScryfallOk(c.scryfallId)) return;
-    const k = chaveScan(c.nome, c.setCode);
-    if (cacheScan.has(k) || visto.has(k)) return;
-    visto.add(k);
-    faltam.push({ nome: c.nome, setCode: c.setCode || '' });
+    if (!c || !c.nome) return;
+    const codigo = codigoScryfallDe(c);
+    const chaves = chavesCache(c, codigo);
+    if (chaves.some(k => cacheScan.has(k))) return;
+    if (visto.has(chaves[0])) return;
+    visto.add(chaves[0]);
+    faltam.push(c);
   });
   for (let i = 0; i < faltam.length; i += 75) {
     const fatia = faltam.slice(i, i + 75);
-    const comSet = fatia.filter(c => /^[a-z0-9]{3,6}$/.test(String(c.setCode || '').trim().toLowerCase()));
+    const comSet = fatia.filter(c => codigoScryfallDe(c));
+    const semSet = fatia.filter(c => !codigoScryfallDe(c) && !String(c.set || '').trim() && !String(c.setCode || '').trim());
     if (comSet.length) {
       const data = await scryfallJson('https://api.scryfall.com/cards/collection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifiers: comSet.map(c => ({ name: c.nome, set: String(c.setCode).trim().toLowerCase() })) })
+        body: JSON.stringify({
+          identifiers: comSet.map(c => ({ name: nomeParaBusca(c.nome), set: codigoScryfallDe(c) }))
+        })
       });
-      (data && data.data || []).forEach(guardarScan);
+      (data && data.data || []).forEach(card => {
+        const pedido = comSet.find(c => mesmoNome(c.nome, card.name) && codigoScryfallDe(c) === card.set);
+        if (!pedido) return;
+        guardarUrl(pedido, urlDaCartaScryfall(card), card.set);
+      });
     }
-    const nomes = [];
-    const vn = new Set();
-    fatia.forEach(c => {
-      if (cacheScan.get(chaveScan(c.nome, c.setCode))) return;
-      const n = normNome(c.nome);
-      if (!n || vn.has(n) || cacheScan.has(n + '|')) return;
-      vn.add(n);
-      nomes.push(c.nome);
-    });
-    if (nomes.length) {
+    if (semSet.length) {
       const data = await scryfallJson('https://api.scryfall.com/cards/collection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifiers: nomes.map(nome => ({ name: nome })) })
+        body: JSON.stringify({ identifiers: semSet.map(c => ({ name: nomeParaBusca(c.nome) })) })
       });
-      (data && data.data || []).forEach(guardarScan);
+      (data && data.data || []).forEach(card => {
+        const pedido = semSet.find(c => mesmoNome(c.nome, card.name));
+        if (pedido) guardarUrl(pedido, urlDaCartaScryfall(card), '');
+      });
     }
-    fatia.forEach(c => {
-      const k = chaveScan(c.nome, c.setCode);
-      if (!cacheScan.has(k)) cacheScan.set(k, cacheScan.get(normNome(c.nome) + '|') || '');
-    });
+    for (let j = 0; j < fatia.length; j++) {
+      const c = fatia[j];
+      const codigo = codigoScryfallDe(c);
+      if (chavesCache(c, codigo).some(k => cacheScan.has(k))) continue;
+      if (!codigo && !String(c.set || '').trim()) {
+        chavesCache(c, codigo).forEach(k => { if (!cacheScan.has(k)) cacheScan.set(k, ''); });
+        continue;
+      }
+      const achou = await impressaoDoSet(c.nome, codigo, c.set || c.setCode);
+      guardarUrl(c, achou ? urlDaCartaScryfall(achou) : '', codigo || (achou && achou.set) || '');
+      if (!achou) chavesCache(c, codigo).forEach(k => { if (!cacheScan.has(k)) cacheScan.set(k, ''); });
+      await esperar(60);
+    }
     if (i + 75 < faltam.length) await esperar(80);
   }
 }
@@ -6443,6 +6571,7 @@ function preencherScans(raiz) {
     const url = imagemScan({
       nome: img.dataset.nome,
       setCode: img.dataset.setcode || '',
+      set: img.dataset.edicao || '',
       scryfallId: img.dataset.scryfall || ''
     }, 'small');
     if (url) img.src = url;
@@ -6708,6 +6837,7 @@ document.addEventListener('mouseout', function(e) {
     setTimeout(() => { if (!cardPopup.matches(':hover')) cardPopup.style.display = 'none'; }, 200);
   }
 });
+
 </script>
 </body>
 </html>
