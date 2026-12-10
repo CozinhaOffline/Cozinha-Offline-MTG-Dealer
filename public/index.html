@@ -127,7 +127,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 02/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 04/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -205,7 +205,14 @@
             <option value="extras">Extras</option>
             <option value="set">Edição</option>
             <option value="setCode">Edição (sigla)</option>
-        <option value="pasta">Pasta</option>
+            <option value="nome">Nome EN</option>
+            <option value="nomePt">Nome PT</option>
+            <option value="cor">Cor</option>
+            <option value="ml">LLP</option>
+            <option value="qtd">Quantidade</option>
+            <option value="custo">Custo</option>
+            <option value="pvs">PVS</option>
+            <option value="raridade">Raridade</option>
           </select>
         </div>
         <div><label>Valor / Pasta</label><input type="text" id="bulkValue" placeholder="-20 ou nome da pasta"></div>
@@ -344,6 +351,14 @@
             <option value="extras">Extras</option>
             <option value="set">Edição</option>
             <option value="setCode">Edição (sigla)</option>
+            <option value="nome">Nome EN</option>
+            <option value="nomePt">Nome PT</option>
+            <option value="cor">Cor</option>
+            <option value="ml">LLP</option>
+            <option value="qtd">Quantidade</option>
+            <option value="custo">Custo</option>
+            <option value="pvs">PVS</option>
+            <option value="raridade">Raridade</option>
           </select>
         </div>
         <div><label>Valor</label><input type="text" id="bulkValueModal" placeholder="-20 ou 30"></div>
@@ -1781,7 +1796,7 @@ function renderModalRows() {
     const tr = document.createElement('tr');
     let html = `<td><button class="secondary small" style="background:#c41e3a;" onclick="removerPendente(${i})">×</button></td>`;
     cols.forEach(([k]) => {
-      const locked = LOCKED.includes(k);
+      const locked = !podeEditar();
       let v = c[k] ?? '';
       if (k === 'ml' || k === 'custo' || k === 'pvs') v = formatMoney(v);
       else if (k === 'desconto') v = formatPct(v);
@@ -1802,7 +1817,7 @@ function renderModalRows() {
       else if (k === 'qtd') v = parseInt(v) || 1;
       else if (k === 'setCode') v = String(v).trim().toLowerCase();
       pendingImport[i][k] = v;
-      if (k === 'set' || k === 'setCode') pendingImport[i].scryfallId = '';
+      if (k === 'set' || k === 'setCode' || k === 'nome' || k === 'nomePt') pendingImport[i].scryfallId = '';
       if (k === 'desconto' || k === 'ml' || k === 'liquidez') {
         aplicarCalculos(pendingImport[i]);
         renderModalRows();
@@ -1817,6 +1832,7 @@ function aplicarBulkModal() {
   const target = document.getElementById('bulkTargetModal').value;
   if (val === '') { alert('Informe o valor.'); return; }
   if (field === 'desconto') val = parsePct(val);
+  else if (field === 'ml' || field === 'custo' || field === 'pvs') val = parseMoney(val);
   else if (field === 'qtd') val = parseInt(val) || 1;
   else if (field === 'setCode') val = val.trim().toLowerCase();
   let count = 0;
@@ -1825,8 +1841,8 @@ function aplicarBulkModal() {
     const selected = document.querySelector(`#modalBody tr[data-i="${i}"] input.row-check`)?.checked;
     if (target === 'todos' || (target === 'vazias' && isEmpty) || (target === 'selecionadas' && selected)) {
       c[field] = val;
-      if (field === 'set' || field === 'setCode') c.scryfallId = '';
-      if (field === 'desconto' || field === 'liquidez') aplicarCalculos(c);
+      if (field === 'set' || field === 'setCode' || field === 'nome' || field === 'nomePt') c.scryfallId = '';
+      if (field === 'desconto' || field === 'liquidez' || field === 'ml') aplicarCalculos(c);
       count++;
     }
   });
@@ -2005,8 +2021,82 @@ function exportarGrupo(cartas, nomeBase) {
 
 function csvCampo(v) {
   const s = String(v ?? '');
-  if (/[;"\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  if (/[;,"\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
   return s;
+}
+
+function edicaoEnLiga(set) {
+  return String(set || '').replace(/\s*\([a-z0-9]{2,10}\)\s*$/i, '').trim();
+}
+
+function qualidadeLiga(cond) {
+  const s = String(cond || '').trim().toUpperCase();
+  const mapa = {
+    M: 'M', MINT: 'M',
+    NM: 'NM', 'NEAR MINT': 'NM', 'NEAR-MINT': 'NM',
+    SP: 'SP', 'SLIGHTLY PLAYED': 'SP', LP: 'SP', 'LIGHTLY PLAYED': 'SP',
+    MP: 'MP', 'MODERATELY PLAYED': 'MP',
+    HP: 'HP', 'HEAVILY PLAYED': 'HP',
+    D: 'D', DAMAGED: 'D', PO: 'D'
+  };
+  return mapa[s] || 'NM';
+}
+
+function idiomaLiga(lang) {
+  const s = String(lang || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const mapa = {
+    PT: 'BR', PTBR: 'BR', 'PT-BR': 'BR', BR: 'BR', POR: 'BR', PORTUGUESE: 'BR', PORTUGUES: 'BR',
+    EN: 'EN', ENG: 'EN', ENGLISH: 'EN', INGLES: 'EN',
+    DE: 'DE', ES: 'ES', FR: 'FR', IT: 'IT', JP: 'JP', JA: 'JP', KO: 'KO', RU: 'RU', TW: 'TW', ZH: 'TW', ZHT: 'TW'
+  };
+  return mapa[s] || 'EN';
+}
+
+function raridadeLiga(r) {
+  const s = String(r || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const mapa = {
+    M: 'M', MYTHIC: 'M', 'MYTHIC RARE': 'M', MITICA: 'M',
+    R: 'R', RARE: 'R', RARA: 'R',
+    U: 'U', UNCOMMON: 'U', INCOMUM: 'U',
+    C: 'C', COMMON: 'C', COMUM: 'C'
+  };
+  return mapa[s] || '';
+}
+
+function corLiga(cor) {
+  const s = String(cor || '').trim().toUpperCase();
+  if (!s) return '';
+  if (s === 'M' || s === 'A' || s === 'L') return s;
+  const letras = [];
+  'WUBRG'.split('').forEach(ch => { if (s.indexOf(ch) >= 0 && letras.indexOf(ch) < 0) letras.push(ch); });
+  if (letras.length > 1) return 'M';
+  if (letras.length === 1) return letras[0];
+  if (s.indexOf('A') >= 0 || /ARTIFACT|ARTEFATO/.test(s)) return 'A';
+  if (s.indexOf('L') >= 0 || /LAND|TERRENO/.test(s)) return 'L';
+  return '';
+}
+
+function extrasLiga(c) {
+  if (/foil/i.test(String(c.extras || '')) || c.foil) return 'Foil';
+  return '';
+}
+
+function linhaLigaMagic(c) {
+  return [
+    '',
+    edicaoEnLiga(c.set),
+    String(c.setCode || '').trim().toUpperCase(),
+    c.nomePt || '',
+    c.nome || '',
+    c.qtd || 1,
+    qualidadeLiga(c.cond),
+    idiomaLiga(c.lang),
+    raridadeLiga(c.raridade),
+    corLiga(c.cor),
+    extrasLiga(c),
+    '',
+    ''
+  ];
 }
 
 function textoSetCode(cartas) {
@@ -2028,8 +2118,8 @@ function baixarTexto(texto, nome) {
 function baixarCsvCartas(cartas, formato, nomeBase) {
   let header, linhas;
   if (formato === 'ligamagic') {
-    header = ['Quantidade', 'Card (EN)', 'Card (PT)', 'Edicao (Sigla)', 'Edicao (EN)', 'Qualidade (M NM SP MP HP D)', 'Idioma (BR EN DE ES FR IT JP KO RU TW)', 'Extras', 'Coleção'];
-    linhas = cartas.map(c => [c.qtd, c.nome, c.nomePt || '', (c.setCode || '').toUpperCase(), c.set || '', c.cond || '', c.lang || '', c.extras || '', c.pasta || '']);
+    header = ['Edicao (PTBR)', 'Edicao (EN)', 'Edicao (Sigla)', 'Card (PT)', 'Card (EN)', 'Quantidade', 'Qualidade (M NM SP MP HP D)', 'Idioma (BR EN DE ES FR IT JP KO RU TW)', 'Raridade (M R U C)', 'Cor (W U B R G M A L)', 'Extras', 'Card #', 'Comentario'];
+    linhas = cartas.map(linhaLigaMagic);
   } else if (formato === 'manabox') {
     header = ['Name', 'Set name', 'Set code', 'Quantity', 'Condition', 'Language', 'Foil', 'Scryfall ID'];
     linhas = cartas.map(c => [c.nome, c.set || '', c.setCode || '', c.qtd, c.cond || '', c.lang || '', /foil/i.test(c.extras || '') || c.foil ? 'foil' : '', c.scryfallId || '']);
@@ -2037,7 +2127,8 @@ function baixarCsvCartas(cartas, formato, nomeBase) {
     header = ['Código', 'Qde.', 'CARD PT', 'CARD EN', 'EDIÇÃO', 'EDIÇÃO (sigla)', 'COR', 'Raridade', 'Estado', 'Idioma', 'EXTRAS', 'OBS', 'Operação', 'Data', 'De/Para', 'LLP', 'Desconto', 'Custo', 'PVS', 'Liquidez'];
     linhas = cartas.map(c => [c.codigo || '', c.qtd, c.nomePt || '', c.nome || '', c.set || '', c.setCode || '', c.cor || '', c.raridade || '', c.cond || '', c.lang || '', c.extras || '', c.obs || '', c.operacao || '', c.data || '', c.depara || '', c.ml || 0, c.desconto || 0, c.custo || 0, c.pvs || 0, c.liquidez || '']);
   }
-  const texto = [header].concat(linhas).map(row => row.map(csvCampo).join(';')).join('\r\n');
+  const sep = formato === 'ligamagic' ? ',' : ';';
+  const texto = [header].concat(linhas).map(row => row.map(csvCampo).join(sep)).join('\r\n');
   const blob = new Blob([texto], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -2501,7 +2592,7 @@ function setViewMode(mode) {
   renderEstoque();
 }
 
-const LOCKED = ['nomePt','nome','cor','ml'];
+const LOCKED = [];
 const SIMPLE_COLS = ['qtd','nome','set','lang','cond','ml','pvs'];
 
 function renderEstoque() {
@@ -2588,11 +2679,14 @@ function renderEstoque() {
       let val = c[key] ?? '';
       if (key === 'ml' || key === 'custo' || key === 'pvs') val = formatMoney(val);
       else if (key === 'desconto') val = formatPct(val);
-      const locked = LOCKED.includes(key) || viewMode === 'simple' || !editar;
+      const locked = viewMode === 'simple' || !editar;
       if (locked) {
         html += `<td class="card-name" data-nome="${esc(c.nome)}" data-set="${esc(c.setCode || '')}">${esc(val)}</td>`;
       } else {
-        html += `<td><input class="edit-input" data-i="${i}" data-k="${key}" value="${esc(val)}"></td>`;
+        const popup = (key === 'nome' || key === 'nomePt')
+          ? ` class="card-name" data-nome="${esc(c.nome)}" data-set="${esc(c.setCode || '')}"`
+          : '';
+        html += `<td${popup}><input class="edit-input" data-i="${i}" data-k="${key}" value="${esc(val)}"></td>`;
       }
     });
     if (viewMode === 'detail' && editar) html += `<td><button class="secondary small" style="background:#c41e3a;" onclick="removerLinha(${i})">×</button></td>`;
@@ -2613,7 +2707,7 @@ function renderEstoque() {
       filtered[i][k] = v;
       const orig = estoque.findIndex(x => x === filtered[i]);
       if (orig >= 0) estoque[orig][k] = v;
-      if (k === 'set' || k === 'setCode') filtered[i].scryfallId = '';
+      if (k === 'nome' || k === 'nomePt' || k === 'set' || k === 'setCode') filtered[i].scryfallId = '';
       if (k === 'pvs') filtered[i].pvsManual = true;
       if (k === 'desconto' || k === 'ml' || k === 'liquidez' || k === 'setCode') {
         if (k !== 'setCode') {
@@ -2706,7 +2800,7 @@ function aplicarBulk() {
     const selected = cb?.checked;
     if (target === 'todos' || (target === 'vazias' && isEmpty) || (target === 'selecionadas' && selected)) {
       c[field] = val;
-      if (field === 'set' || field === 'setCode') c.scryfallId = '';
+      if (field === 'set' || field === 'setCode' || field === 'nome' || field === 'nomePt') c.scryfallId = '';
       if (field === 'pvs') c.pvsManual = true;
       if (field === 'desconto' || field === 'liquidez' || field === 'ml') {
         c.pvsManual = false;
@@ -3189,6 +3283,7 @@ function totalizarPedido() {
 }
 
 function pedirSenhaAdmin() {
+  if (podeEditar()) return true;
   const s = prompt('Senha de administrador');
   if (s == null) return false;
   if (s !== senhaAdmin) { alert('Senha incorreta.'); return false; }
@@ -3960,8 +4055,10 @@ async function cancelarSaida(i) {
   const p = pedidosHistorico[i];
   if (!p || p.cancelada) return;
   if (!confirm('Cancelar a saída ' + (p.codigo || '') + '? As cartas voltam ao estoque. A saída continua no histórico como cancelada e não entra no financeiro.')) return;
-  const senha = prompt('Senha de administrador');
-  if (senha !== senhaAdmin) { alert('Senha incorreta.'); return; }
+  if (!podeEditar()) {
+    const senha = prompt('Senha de administrador');
+    if (senha !== senhaAdmin) { alert('Senha incorreta.'); return; }
+  }
   (p.itens || []).forEach(it => {
     if (!it.encontrado) return;
     const qtd = parseFloat(it.qtd) || 0;
