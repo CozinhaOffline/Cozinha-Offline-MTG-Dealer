@@ -127,7 +127,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 06/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 07/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -480,6 +480,9 @@
       <div id="finResumo" class="stats"></div>
       <div id="finPeriodos" style="overflow:auto;margin-top:0.8rem;"></div>
       <h3>Saídas no período</h3>
+      <div class="so-admin" style="margin:0.3rem 0 0.6rem;">
+        <button class="secondary small" type="button" style="background:#c41e3a;" onclick="cancelarItensFinanceiro()">Cancelar saída dos itens marcados</button>
+      </div>
       <div class="filters">
         <div><label>Data</label><input id="fsData" list="dlFsData" oninput="renderFinanceiro()"></div>
         <div><label>Saída</label><input id="fsSaida" list="dlFsSaida" oninput="renderFinanceiro()"></div>
@@ -3035,7 +3038,10 @@ function limparPedido(p) {
       desconto: i.desconto != null ? i.desconto : ((i.cardRef && i.cardRef.desconto) || 0),
       cor: i.cor || (i.cardRef && i.cardRef.cor) || '',
       raridade: i.raridade || (i.cardRef && i.cardRef.raridade) || '',
-      obs: i.obs || ''
+      obs: i.obs || '',
+      cancelada: !!i.cancelada,
+      canceladaEm: i.canceladaEm || '',
+      qtdBaixada: i.qtdBaixada != null ? i.qtdBaixada : null
     }))
   };
 }
@@ -3922,7 +3928,7 @@ function visualizarSaida(i, key) {
   });
   html += '<th>Total</th></tr></thead><tbody>';
   itens.forEach(it => {
-    html += `<tr><td>${it.qtd}</td><td>${esc(it.nome)}</td><td>${esc(it.set || '-')}</td><td>${esc(it.pasta || '-')}</td><td>${esc(it.extras || '-')}</td><td>${esc(it.lang || '-')}</td><td>${esc(it.cond || '-')}</td><td>${formatMoney(it.preco)}</td><td>${formatMoney(custoUnitarioSaida(it))}</td><td>${formatMoney((it.qtd || 0) * (it.preco || 0))}</td></tr>`;
+    html += `<tr><td>${it.qtd}</td><td>${esc(it.nome)}${it.cancelada ? ' [CANCELADA]' : ''}</td><td>${esc(it.set || '-')}</td><td>${esc(it.pasta || '-')}</td><td>${esc(it.extras || '-')}</td><td>${esc(it.lang || '-')}</td><td>${esc(it.cond || '-')}</td><td>${formatMoney(it.preco)}</td><td>${formatMoney(custoUnitarioSaida(it))}</td><td>${formatMoney((it.qtd || 0) * (it.preco || 0))}</td></tr>`;
   });
   html += `</tbody></table>
     <h3>Total: ${formatMoney(p.total)} · ${totalCards} cartas</h3>
@@ -3944,7 +3950,7 @@ function imprimirSaida(i) {
     <p><strong>${totalCards}</strong> cartas</p>
     <table><thead><tr><th>Qtd</th><th>Nome</th><th>Edição</th><th>Pasta</th><th>Extras</th><th>Idioma</th><th>Estado</th><th>Unit.</th><th>Custo</th><th>Total</th></tr></thead><tbody>`;
   itens.forEach(it => {
-    html += `<tr><td>${it.qtd}</td><td>${esc(it.nome)}</td><td>${esc(it.set || '-')}</td><td>${esc(it.pasta || '-')}</td><td>${esc(it.extras || '-')}</td><td>${esc(it.lang || '-')}</td><td>${esc(it.cond || '-')}</td><td>${formatMoney(it.preco)}</td><td>${formatMoney(custoUnitarioSaida(it))}</td><td>${formatMoney((it.qtd || 0) * (it.preco || 0))}</td></tr>`;
+    html += `<tr><td>${it.qtd}</td><td>${esc(it.nome)}${it.cancelada ? ' [CANCELADA]' : ''}</td><td>${esc(it.set || '-')}</td><td>${esc(it.pasta || '-')}</td><td>${esc(it.extras || '-')}</td><td>${esc(it.lang || '-')}</td><td>${esc(it.cond || '-')}</td><td>${formatMoney(it.preco)}</td><td>${formatMoney(custoUnitarioSaida(it))}</td><td>${formatMoney((it.qtd || 0) * (it.preco || 0))}</td></tr>`;
   });
   html += `</tbody></table><h3>Total: ${formatMoney(p.total)} · ${totalCards} cartas</h3></body></html>`;
   w.document.write(html);
@@ -4100,6 +4106,27 @@ async function semearEntradas() {
   try { await salvarConfig('entradas-seed', true); } catch (e) {}
 }
 
+function devolverItemAoEstoque(it) {
+  if (!it || !it.encontrado || it.cancelada) return false;
+  const qtd = parseFloat(it.qtdBaixada != null ? it.qtdBaixada : it.qtd) || 0;
+  if (qtd <= 0) return false;
+  let card = it.estoqueId ? estoque.find(c => String(c.id) === String(it.estoqueId)) : null;
+  if (!card) {
+    card = estoque.find(c => c.nome === it.nome && (c.set || '') === (it.set || '') && String(c.codigo || '') === String(it.codigoEntrada || '') && pastaDe(c.pasta) === pastaDe(it.pasta) && (c.lang || '') === (it.lang || '') && (c.cond || '') === (it.cond || ''));
+  }
+  if (card) card.qtd = (parseFloat(card.qtd) || 0) + qtd;
+  else estoque.push({
+    nome: it.nome, nomePt: it.nomePt || '', qtd, set: it.set || '', setCode: it.setCode || '',
+    cond: it.cond || '', lang: it.lang || '', extras: it.extras || '', pasta: pastaDe(it.pasta),
+    codigo: it.codigoEntrada || '', ml: it.ml || 0, custo: it.custo || 0, pvs: it.preco || 0, pvsManual: true,
+    liquidez: it.liquidez || 'C', desconto: it.desconto || 0, foil: !!it.foil, obs: it.obs || '',
+    data: new Date().toISOString().slice(0, 16).replace('T', ' '), cor: it.cor || '', raridade: it.raridade || ''
+  });
+  it.cancelada = true;
+  it.canceladaEm = new Date().toISOString();
+  return true;
+}
+
 async function cancelarSaida(i) {
   const p = pedidosHistorico[i];
   if (!p || p.cancelada) return;
@@ -4108,23 +4135,7 @@ async function cancelarSaida(i) {
     const senha = prompt('Senha de administrador');
     if (senha !== senhaAdmin) { alert('Senha incorreta.'); return; }
   }
-  (p.itens || []).forEach(it => {
-    if (!it.encontrado) return;
-    const qtd = parseFloat(it.qtd) || 0;
-    if (qtd <= 0) return;
-    let card = it.estoqueId ? estoque.find(c => String(c.id) === String(it.estoqueId)) : null;
-    if (!card) {
-      card = estoque.find(c => c.nome === it.nome && (c.set || '') === (it.set || '') && String(c.codigo || '') === String(it.codigoEntrada || '') && pastaDe(c.pasta) === pastaDe(it.pasta) && (c.lang || '') === (it.lang || '') && (c.cond || '') === (it.cond || ''));
-    }
-    if (card) card.qtd = (parseFloat(card.qtd) || 0) + qtd;
-    else estoque.push({
-      nome: it.nome, nomePt: it.nomePt || '', qtd, set: it.set || '', setCode: it.setCode || '',
-      cond: it.cond || '', lang: it.lang || '', extras: it.extras || '', pasta: pastaDe(it.pasta),
-      codigo: it.codigoEntrada || '', ml: it.ml || 0, custo: it.custo || 0, pvs: it.preco || 0, pvsManual: true,
-      liquidez: it.liquidez || 'C', desconto: it.desconto || 0, foil: !!it.foil, obs: it.obs || '',
-      data: new Date().toISOString().slice(0, 16).replace('T', ' '), cor: it.cor || '', raridade: it.raridade || ''
-    });
-  });
+  (p.itens || []).forEach(it => { if (!it.cancelada) devolverItemAoEstoque(it); });
   p.cancelada = true;
   p.canceladaEm = new Date().toISOString();
   try { await salvarEstoqueServidor(true); }
@@ -4135,6 +4146,7 @@ async function cancelarSaida(i) {
   renderEstoque();
   renderPastas();
   renderHistorico();
+  if (document.getElementById('financeiro')?.classList.contains('active')) renderFinanceiro();
   alert('Saída cancelada. As cartas voltaram ao estoque.');
 }
 
@@ -4254,10 +4266,10 @@ function calcularFinanceiro() {
   const saidas = [];
   const entradas = [];
   let faturamento = 0, custo = 0, lucro = 0, cancelado = 0, cartas = 0, semCusto = 0, fretes = 0, descontos = 0, nFretes = 0, nDescontos = 0;
-  pedidosHistorico.forEach(p => {
+  pedidosHistorico.forEach((p, pi) => {
     const d = dataSaidaPedido(p);
     if (!dentroDoPeriodo(d, ini, fim)) return;
-    (p.itens || []).forEach(it => {
+    (p.itens || []).forEach((it, ii) => {
       if (!it.encontrado) return;
       if (!passaFiltroCodigo(it.codigoEntrada, idp, cod)) return;
       const qtd = parseFloat(it.qtd) || 0;
@@ -4265,9 +4277,10 @@ function calcularFinanceiro() {
       const cu = custoUnitarioSaida(it);
       const fat = qtd * preco;
       const cus = qtd * cu;
-      const row = { data: d, saida: p.codigo || '', cliente: p.cliente || '', titulo: p.titulo || '', codigo: it.codigoEntrada || '', nome: it.nome || '', qtd, preco, custo: cu, llp: parseFloat(it.ml) || 0, total: fat, lucro: fat - cus, status: p.cancelada ? 'Cancelada' : 'Ativa' };
+      const itemCancelada = !!(p.cancelada || it.cancelada);
+      const row = { data: d, saida: p.codigo || '', cliente: p.cliente || '', titulo: p.titulo || '', codigo: it.codigoEntrada || '', nome: it.nome || '', qtd, preco, custo: cu, llp: parseFloat(it.ml) || 0, total: fat, lucro: fat - cus, status: itemCancelada ? 'Cancelada' : 'Ativa', pi, ii, itemCancelada, pasta: it.pasta || '' };
       saidas.push(row);
-      if (p.cancelada) { cancelado += fat; return; }
+      if (itemCancelada) { cancelado += fat; return; }
       if (!(cu > 0)) semCusto += qtd;
       faturamento += fat;
       custo += cus;
@@ -4291,12 +4304,13 @@ function calcularFinanceiro() {
     if (p.cancelada) return;
     const d = dataSaidaPedido(p);
     if (!dentroDoPeriodo(d, ini, fim)) return;
-    const itens = (p.itens || []).filter(it => it.encontrado);
-    const base = itens.reduce((s, it) => s + (parseFloat(it.qtd) || 0) * (parseFloat(it.preco) || 0), 0);
-    const parte = itens.filter(it => passaFiltroCodigo(it.codigoEntrada, idp, cod)).reduce((s, it) => s + (parseFloat(it.qtd) || 0) * (parseFloat(it.preco) || 0), 0);
-    if (!(parte > 0) || !(base > 0)) return;
-    const ratio = parte / base;
-    const desc = base * ((parseFloat(p.descontoPct) || 0) / 100) * ratio;
+    const todos = (p.itens || []).filter(it => it.encontrado);
+    const ativos = todos.filter(it => !it.cancelada);
+    const baseTodos = todos.reduce((s, it) => s + (parseFloat(it.qtd) || 0) * (parseFloat(it.preco) || 0), 0);
+    const parte = ativos.filter(it => passaFiltroCodigo(it.codigoEntrada, idp, cod)).reduce((s, it) => s + (parseFloat(it.qtd) || 0) * (parseFloat(it.preco) || 0), 0);
+    if (!(parte > 0) || !(baseTodos > 0)) return;
+    const ratio = parte / baseTodos;
+    const desc = baseTodos * ((parseFloat(p.descontoPct) || 0) / 100) * ratio;
     const frete = (parseFloat(p.frete) || 0) * ratio;
     if (frete > 0.004) { fretes += frete; nFretes += 1; }
     if (desc > 0.004) { descontos += desc; nDescontos += 1; }
@@ -4450,9 +4464,13 @@ function renderFinanceiro() {
     + (dados.periodos.map(p => `<tr><td>${esc(p.periodo)}</td><td>${formatMoney(p.faturamento)}</td><td>${formatMoney(p.custo)}</td><td>${formatMoney(p.frete || 0)}</td><td>${formatMoney(p.desconto || 0)}</td><td>${formatMoney(p.lucro)}</td><td>${p.cartas}</td></tr>`).join('') || '<tr><td colspan="7">Nenhuma venda nesse filtro.</td></tr>')
     + '</tbody></table>';
   const colsSaida = [['data','Data'],['saida','Cod. saída'],['cliente','Cliente'],['codigo','Cód. entrada'],['nome','Carta'],['qtd','Qtd'],['llp','LLP'],['custo','Custo'],['preco','Preço'],['total','Total'],['status','Status']];
-  const headS = colsSaida.map(([k, label]) => thFin('s', k, label)).join('');
+  const adminFin = podeEditar();
+  const headS = (adminFin ? '<th><input type="checkbox" title="Marcar os itens visíveis" onchange="marcarFinVisiveis(this)"></th>' : '') + colsSaida.map(([k, label]) => thFin('s', k, label)).join('');
   document.getElementById('finSaidas').innerHTML = `<table><thead><tr>${headS}</tr></thead><tbody>`
-    + (vis.saidas.map(s => `<tr><td>${esc(finTexto(s,'data'))}</td><td>${esc(s.saida)}</td><td>${esc(s.cliente)}</td><td>${esc(s.codigo || '-')}</td><td>${esc(s.nome)}</td><td>${s.qtd}</td><td>${formatMoney(s.llp)}</td><td>${formatMoney(s.custo)}</td><td>${formatMoney(s.preco)}</td><td>${formatMoney(s.total)}</td><td>${esc(s.status)}</td></tr>`).join('') || '<tr><td colspan="11">Nenhuma saída nesse filtro.</td></tr>')
+    + (vis.saidas.map(s => {
+      const marca = adminFin ? `<td><input type="checkbox" class="fin-item-check" data-pi="${s.pi}" data-ii="${s.ii}" ${s.itemCancelada ? 'disabled' : ''}></td>` : '';
+      return `<tr>${marca}<td>${esc(finTexto(s,'data'))}</td><td>${esc(s.saida)}</td><td>${esc(s.cliente)}</td><td>${esc(s.codigo || '-')}</td><td>${esc(s.nome)}</td><td>${s.qtd}</td><td>${formatMoney(s.llp)}</td><td>${formatMoney(s.custo)}</td><td>${formatMoney(s.preco)}</td><td>${formatMoney(s.total)}</td><td>${esc(s.status)}</td></tr>`;
+    }).join('') || `<tr><td colspan="${adminFin ? 12 : 11}">Nenhuma saída nesse filtro.</td></tr>`)
     + '</tbody></table>';
   const colsS = [['data','Data'],['saida','Saída'],['cliente','Cliente'],['codigo','Código'],['nome','Carta'],['qtd','Qtd'],['preco','Preço'],['custo','Custo'],['total','Total'],['status','Status']];
   const headE = colsS.map(([k, label]) => thFin('e', k, label)).join('') + thFin('e', 'pasta', 'Pasta');
@@ -4464,6 +4482,46 @@ function renderFinanceiro() {
     preencherDlFin('dlFs' + id, dados.saidas.map(r => finTexto(r, key)));
     preencherDlFin('dlFe' + id, dados.entradas.map(r => finTexto(r, key)));
   });
+}
+
+function marcarFinVisiveis(cb) {
+  document.querySelectorAll('#finSaidas .fin-item-check:not(:disabled)').forEach(el => { el.checked = cb.checked; });
+}
+
+async function cancelarItensFinanceiro() {
+  if (!podeEditar()) { alert('Só o administrador pode cancelar itens.'); return; }
+  const marks = [...document.querySelectorAll('#finSaidas .fin-item-check:checked')];
+  if (!marks.length) { alert('Marque pelo menos um item.'); return; }
+  const alvos = [];
+  marks.forEach(cb => {
+    const p = pedidosHistorico[+cb.dataset.pi];
+    const it = p && p.itens && p.itens[+cb.dataset.ii];
+    if (!p || p.cancelada || !it || it.cancelada || !it.encontrado) return;
+    alvos.push({ p, it });
+  });
+  if (!alvos.length) { alert('Os itens marcados já estão cancelados.'); return; }
+  const amostra = alvos.slice(0, 10).map(a => (a.it.qtd || 1) + ' ' + (a.it.nome || '') + ' → pasta ' + pastaDe(a.it.pasta) + ' (' + (a.p.codigo || '') + ')').join('\n');
+  if (!confirm('Cancelar a saída de ' + alvos.length + ' item(ns)?\nAs cartas voltam para a pasta de origem e saem dos totais do financeiro.\n\n' + amostra + (alvos.length > 10 ? '\n...' : ''))) return;
+  let n = 0;
+  alvos.forEach(a => { if (devolverItemAoEstoque(a.it)) n++; });
+  const pedidos = new Set(alvos.map(a => a.p));
+  pedidos.forEach(p => {
+    const resta = (p.itens || []).some(it => it.encontrado && !it.cancelada);
+    if (!resta) {
+      p.cancelada = true;
+      p.canceladaEm = p.canceladaEm || new Date().toISOString();
+    }
+  });
+  try { await salvarEstoqueServidor(true); }
+  catch (e) { alert('As cartas voltaram na tela, mas o estoque não gravou. Não recarregue a página. ' + (e.message || '')); }
+  try { await salvarSaidas(); }
+  catch (e) { alert('O estoque foi atualizado, mas o cancelamento não gravou no histórico. Não cancele de novo. ' + (e.message || '')); }
+  filtered = [...estoque];
+  renderEstoque();
+  renderPastas();
+  renderHistorico();
+  renderFinanceiro();
+  alert(n + ' item(ns) cancelado(s). As cartas voltaram para a pasta de onde saíram.');
 }
 
 function exportarFinanceiro(tipo) {
