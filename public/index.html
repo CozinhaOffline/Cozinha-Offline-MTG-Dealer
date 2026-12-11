@@ -127,7 +127,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 04/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 06/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -665,7 +665,6 @@
 </div>
 
 <script>
-
 const jsPDF = (window.jspdf && window.jspdf.jsPDF) || null;
 let usuarioAtual = null;
 const ABAS_POR_PAPEL = {
@@ -1315,6 +1314,7 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
         }
         const importados = results.data.map(row => {
           let nome, nomePt = '', qtd, set, setCode = '', cond, lang, extras, foil, pasta, ml = 0, scryfallId = '', cor = '', raridade = '', obs = '', desconto = 0;
+          let codigoArquivo = '', pastaArquivo = '', custoArquivo = null, pvsArquivo = null;
           if (type === 'costorage') {
             nome = getField(row, ['CARD EN', 'Card EN', 'Nome EN']);
             nomePt = getField(row, ['CARD PT', 'Card PT', 'Nome PT']);
@@ -1330,7 +1330,13 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
             obs = getField(row, ['OBS', 'Obs']);
             const llp = getField(row, ['LLP', 'ML']);
             ml = parseFloat((llp || '0').replace(',', '.')) || 0;
-            desconto = parseFloat(getField(row, ['Desconto']) || '0') || 0;
+            desconto = parseFloat(String(getField(row, ['Desconto']) || '0').replace('%', '').replace(',', '.')) || 0;
+            codigoArquivo = getField(row, ['Código', 'Codigo', 'CÓDIGO', 'CODIGO']);
+            pastaArquivo = getField(row, ['Pasta', 'PASTA']);
+            const custoRaw = getField(row, ['Custo', 'CUSTO']);
+            const pvsRaw = getField(row, ['PVS', 'Pvs']);
+            if (custoRaw) custoArquivo = parseMoney(custoRaw);
+            if (pvsRaw) pvsArquivo = parseMoney(pvsRaw);
           } else if (type === 'ligamagic') {
             nome = getField(row, ['Card (EN)', 'Card (PT)', 'Card', 'Nome', 'Name', 'Card Name', 'CardName']);
             qtd = parseInt(getField(row, ['Quantidade', 'Quantity', 'Qty', 'Qtd', 'Qtde'])) || 1;
@@ -1395,18 +1401,23 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
             lang: lang || 'EN',
             extras: extras || '',
             foil,
-            pasta: pasta || 'Geral',
+            pasta: pastaArquivo || pasta || 'Geral',
+            pastaInformada: !!pastaArquivo,
+            codigo: codigoArquivo || '',
             cor: typeof cor !== 'undefined' ? cor : '',
             raridade: typeof raridade !== 'undefined' ? raridade : '',
             obs: typeof obs !== 'undefined' ? obs : '',
             desconto: typeof desconto !== 'undefined' ? desconto : 0,
             ml,
-            custo: 0,
+            custo: custoArquivo != null ? custoArquivo : 0,
+            custoInformado: custoArquivo != null,
             pvs: 0,
+            pvsManual: pvsArquivo != null,
             liquidez: 'C'
           };
           card.liquidez = classificarLiquidez(card.nome, card.extras, card.ml);
-          card.pvs = calcularPVS(card);
+          if (pvsArquivo != null) card.pvs = pvsArquivo;
+          else card.pvs = calcularPVS(card);
           return card;
         }).filter(Boolean);
 
@@ -1742,7 +1753,7 @@ function multFaixa(faixas, llp) {
 
 function aplicarCalculos(card) {
   card.desconto = parsePct(card.desconto);
-  card.custo = calcCusto(card.ml, card.desconto);
+  if (!card.custoInformado) card.custo = calcCusto(card.ml, card.desconto);
   if (!card.pvsManual) card.pvs = calcPVS(card);
   if (!card.data) card.data = new Date().toISOString().slice(0, 16).replace('T', ' ');
 }
@@ -1817,6 +1828,9 @@ function renderModalRows() {
       else if (k === 'qtd') v = parseInt(v) || 1;
       else if (k === 'setCode') v = String(v).trim().toLowerCase();
       pendingImport[i][k] = v;
+      if (k === 'custo') pendingImport[i].custoInformado = true;
+      if (k === 'pvs') pendingImport[i].pvsManual = true;
+      if (k === 'desconto' || k === 'ml') pendingImport[i].custoInformado = false;
       if (k === 'set' || k === 'setCode' || k === 'nome' || k === 'nomePt') pendingImport[i].scryfallId = '';
       if (k === 'desconto' || k === 'ml' || k === 'liquidez') {
         aplicarCalculos(pendingImport[i]);
@@ -1842,6 +1856,7 @@ function aplicarBulkModal() {
     if (target === 'todos' || (target === 'vazias' && isEmpty) || (target === 'selecionadas' && selected)) {
       c[field] = val;
       if (field === 'set' || field === 'setCode' || field === 'nome' || field === 'nomePt') c.scryfallId = '';
+      if (field === 'desconto' || field === 'ml') c.custoInformado = false;
       if (field === 'desconto' || field === 'liquidez' || field === 'ml') aplicarCalculos(c);
       count++;
     }
@@ -2082,10 +2097,11 @@ function extrasLiga(c) {
 }
 
 function linhaLigaMagic(c) {
+  const sigla = String(c.setCode || '').trim().toUpperCase();
   return [
     '',
     edicaoEnLiga(c.set),
-    String(c.setCode || '').trim().toUpperCase(),
+    sigla,
     c.nomePt || '',
     c.nome || '',
     c.qtd || 1,
@@ -2334,11 +2350,23 @@ function escolherPasta(callback) {
 
 async function adicionarAoEstoque() {
   if (!pendingImport.length) { alert('Nada para importar.'); return; }
-  const codigo = montarCodigoEntrada(document.getElementById('impIdp')?.value, document.getElementById('impResto')?.value);
-  if (codigo.erro) { alert(codigo.erro); return; }
-  const pasta = escolherPasta();
-  if (!pasta) return;
-  pendingImport.forEach(c => { c.pasta = pasta; c.codigo = codigo.codigo; aplicarCalculos(c); });
+  const semCodigo = pendingImport.some(c => !String(c.codigo || '').trim());
+  const semPasta = pendingImport.some(c => !c.pastaInformada);
+  let codigoNovo = null;
+  let pastaNova = null;
+  if (semCodigo) {
+    codigoNovo = montarCodigoEntrada(document.getElementById('impIdp')?.value, document.getElementById('impResto')?.value);
+    if (codigoNovo.erro) { alert(codigoNovo.erro); return; }
+  }
+  if (semPasta) {
+    pastaNova = escolherPasta();
+    if (!pastaNova) return;
+  }
+  pendingImport.forEach(c => {
+    if (!String(c.codigo || '').trim()) c.codigo = codigoNovo.codigo;
+    if (!c.pastaInformada) c.pasta = pastaNova;
+    aplicarCalculos(c);
+  });
   const novos = pendingImport.slice();
   document.getElementById('importModal').style.display = 'none';
   pendingImport = [];
@@ -2365,9 +2393,16 @@ async function adicionarAoEstoque() {
     alert('A importação parou em ' + gravadas + ' de ' + novos.length + '. Erro: ' + (e.message || e));
   }
   filtered = [...estoque];
+  montarPastas();
+  salvarListaPastas();
   renderPastas();
   renderEstoque();
-  if (gravadas === novos.length) alert(gravadas + ' cartas gravadas na pasta "' + pasta + '".');
+  if (gravadas === novos.length) {
+    const nomes = [...new Set(novos.map(c => c.pasta || 'Geral'))];
+    alert(nomes.length === 1
+      ? gravadas + ' cartas gravadas na pasta "' + nomes[0] + '".'
+      : gravadas + ' cartas gravadas nas pastas: ' + nomes.join(', ') + '.');
+  }
 }
 
 function limparEstoque() {
@@ -2980,6 +3015,7 @@ function limparPedido(p) {
     total: valores.total,
     data: p.data || '',
     codigo: p.codigo || null,
+    orcamentoId: p.orcamentoId || '',
     lista: p.lista || '',
     atualizado: new Date().toISOString(),
     reservado: !!p.reservado,
@@ -3062,10 +3098,13 @@ function juntarListas(servidor, local) {
   function por(lista) {
     (lista || []).forEach((item, i) => {
       if (!item) return;
-      const id = item.id || ('semid_' + i + '_' + (item.codigo || '') + '_' + (item.cliente || '') + '_' + (item.data || ''));
-      const atual = Object.assign({}, item, { id });
-      const prev = mapa.get(id);
-      if (!prev || String(atual.atualizado || '') >= String(prev.atualizado || '')) mapa.set(id, atual);
+      const chave = item.codigo
+        ? ('cod:' + item.codigo)
+        : (item.id || ('semid_' + i + '_' + (item.cliente || '') + '_' + (item.data || '')));
+      const atual = Object.assign({}, item);
+      if (!atual.id) atual.id = chave;
+      const prev = mapa.get(chave);
+      if (!prev || String(atual.atualizado || '') >= String(prev.atualizado || '')) mapa.set(chave, atual);
     });
   }
   por(servidor);
@@ -3567,8 +3606,8 @@ async function imprimirOrcamento() {
 
 function formatarQuando(v) {
   if (!v) return '';
-  const d = new Date(v);
-  if (!isNaN(d.getTime())) return d.toLocaleString('pt-BR');
+  const d = dataRegistro(v);
+  if (d && !isNaN(d.getTime())) return d.toLocaleString('pt-BR');
   return String(v);
 }
 
@@ -3773,21 +3812,31 @@ async function darBaixa() {
     alert('Nenhuma carta dessa lista foi encontrada no estoque. A saída não foi registrada e nada foi apagado.');
     return;
   }
-  seqSaida++;
+  let maior = parseInt(seqSaida, 10) || 0;
+  pedidosHistorico.forEach(p => {
+    const m = String(p.codigo || '').match(/^GIV(\d+)$/i);
+    if (m) maior = Math.max(maior, parseInt(m[1], 10));
+  });
+  seqSaida = maior + 1;
   const codigo = 'GIV' + String(seqSaida).padStart(4, '0');
   localStorage.setItem('seqSaida', seqSaida);
   salvarConfig('seqSaida', seqSaida);
-  pedidoAtual.codigo = codigo;
-  pedidoAtual.data = pedidoAtual.data || new Date().toLocaleString('pt-BR');
-  pedidoAtual.quando = new Date().toISOString();
-  pedidosHistorico.unshift(limparPedido(pedidoAtual));
+  const registro = limparPedido(pedidoAtual);
+  registro.orcamentoId = pedidoAtual.id || '';
+  registro.id = 'sai_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  registro.codigo = codigo;
+  registro.data = new Date().toLocaleString('pt-BR');
+  registro.quando = new Date().toISOString();
+  registro.cancelada = false;
+  registro.canceladaEm = '';
+  pedidosHistorico.unshift(registro);
   filtered = [...estoque];
   renderEstoque();
   renderPastas();
-  try { await salvarEstoqueServidor(true); }
-  catch (e) { alert('A baixa foi feita na tela, mas o estoque não gravou no banco. Não recarregue a página. ' + (e.message || '')); }
   try { await salvarSaidas(); }
-  catch (e) { alert('O estoque foi atualizado, mas o histórico não gravou. ' + (e.message || '')); }
+  catch (e) { alert('A baixa foi feita na tela, mas o histórico não gravou. Não recarregue a página. ' + (e.message || '')); }
+  try { await salvarEstoqueServidor(true); }
+  catch (e) { alert('A saída foi registrada, mas o estoque não gravou no banco. Não recarregue a página. ' + (e.message || '')); }
   renderHistorico();
   document.getElementById('btnBaixa').style.display = 'none';
   document.getElementById('pedResultado').style.display = 'none';
@@ -3825,7 +3874,7 @@ function renderHistorico() {
   el.innerHTML = lista.map(({ p, i }) => `
     <div style="border-bottom:1px solid var(--borda);padding:0.6rem 0;">
       <strong>${esc(p.codigo || '-')}</strong> — ${esc(p.cliente)} (${esc(p.titulo)})${p.cancelada ? ' <span style="color:#e85d72;">[CANCELADA]</span>' : ''}
-      <div class="muted">${esc(formatarQuando(p.data || p.atualizado))}</div>
+      <div class="muted">${esc(formatarQuando(p.quando || p.data || p.atualizado))}</div>
       <button class="secondary small" onclick="visualizarSaida(${i})">Visualizar saída</button>
       ${p.cancelada ? '' : `<button class="secondary small" style="background:#c41e3a;" onclick="cancelarSaida(${i})">Cancelar saída</button>`}
     </div>
@@ -3864,7 +3913,7 @@ function visualizarSaida(i, key) {
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:3000;overflow:auto;';
   let html = `<div style="background:var(--card);color:var(--texto);margin:2rem auto;max-width:1100px;border-radius:12px;padding:1.5rem;">
     <h2>${esc(p.codigo)} — ${esc(p.cliente)}${p.cancelada ? ' [CANCELADA]' : ''}</h2>
-    <p>${esc(p.titulo)} | ${esc(formatarQuando(p.data || p.atualizado))}</p>
+    <p>${esc(p.titulo)} | ${esc(formatarQuando(p.quando || p.data || p.atualizado))}</p>
     <p><strong>${totalCards}</strong> cartas neste pedido</p>
     <table><thead><tr>`;
   cols.forEach(([k, label]) => {
@@ -3891,7 +3940,7 @@ function imprimirSaida(i) {
   const itens = itensSaidaOrdenados(p, i).filter(it => it.encontrado);
   const totalCards = itens.reduce((s, it) => s + (parseFloat(it.qtd) || 0), 0);
   let html = `<html><head><title>${esc(p.codigo)}</title><style>body{font-family:sans-serif;font-size:11px;}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #ccc;padding:4px;}th{background:#1a2a32;color:white;}</style></head><body>
-    <h2>Saída ${esc(p.codigo)}</h2><p>${esc(p.cliente)} — ${esc(p.titulo)} | ${esc(p.data || '')}</p>
+    <h2>Saída ${esc(p.codigo)}</h2><p>${esc(p.cliente)} — ${esc(p.titulo)} | ${esc(formatarQuando(p.quando || p.data || ''))}</p>
     <p><strong>${totalCards}</strong> cartas</p>
     <table><thead><tr><th>Qtd</th><th>Nome</th><th>Edição</th><th>Pasta</th><th>Extras</th><th>Idioma</th><th>Estado</th><th>Unit.</th><th>Custo</th><th>Total</th></tr></thead><tbody>`;
   itens.forEach(it => {
@@ -4078,10 +4127,10 @@ async function cancelarSaida(i) {
   });
   p.cancelada = true;
   p.canceladaEm = new Date().toISOString();
-  try { await salvarSaidas(); }
-  catch (e) { alert('A tela marcou como cancelada, mas o histórico não gravou. ' + (e.message || '')); }
   try { await salvarEstoqueServidor(true); }
-  catch (e) { alert('O histórico foi gravado, mas o estoque não voltou ao banco. Não recarregue. ' + (e.message || '')); }
+  catch (e) { alert('As cartas voltaram na tela, mas o estoque não gravou no banco. Não recarregue a página. ' + (e.message || '')); }
+  try { await salvarSaidas(); }
+  catch (e) { alert('As cartas voltaram ao estoque, mas o histórico não gravou o cancelamento. Não cancele de novo. Recarregue só depois de eu confirmar. ' + (e.message || '')); }
   filtered = [...estoque];
   renderEstoque();
   renderPastas();
@@ -6934,7 +6983,6 @@ document.addEventListener('mouseout', function(e) {
     setTimeout(() => { if (!cardPopup.matches(':hover')) cardPopup.style.display = 'none'; }, 200);
   }
 });
-
 </script>
 </body>
 </html>
