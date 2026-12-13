@@ -127,7 +127,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 07/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 08/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -137,9 +137,7 @@
   <button data-tab="deckbuilder">Deckbuilder</button>
   <button data-tab="vitrine">Vitrine</button>
   <button data-tab="financeiro">Financeiro</button>
-  <button data-tab="custos">Custos e PVS</button>
-  <button data-tab="orcamento">Orçamento</button>
-  <button data-tab="avaliador">Avaliador de Listas</button>
+  <button data-tab="auditoria">Auditoria</button>
   <button data-tab="ajuda">Ajuda</button>
   <button data-tab="config">Configurações</button>
 </nav>
@@ -316,6 +314,7 @@
         <button class="secondary small" id="btnViewSimple" onclick="setViewMode('simple')">Visão Simples</button>
         <button class="secondary small" id="btnViewDetail" onclick="setViewMode('detail')">Visão Detalhada</button>
         <button class="secondary small" id="btnViewGrid" onclick="setViewMode('grid')">Visão em Grade</button>
+        <button class="secondary small" id="btnViewSocio" style="display:none;" onclick="setViewMode('socio')">Visão Sócio</button>
       </div>
       <div id="estoqueStats" class="stats"></div>
       <div id="estoquePager" style="display:flex;gap:0.6rem;align-items:center;margin:0.3rem 0;"></div>
@@ -516,47 +515,6 @@
       <div id="datalistsFin"></div>
     </div>
   </div>
-  <div id="custos" class="tab">
-    <div class="card">
-      <h2>Calcular custo de aquisição de um lote</h2>
-      <div class="row">
-        <div class="col"><label>Valor total pago pelo lote (R$)</label><input type="number" id="lotePago" step="0.01"></div>
-        <div class="col"><label>Pasta / lote (opcional)</label><input type="text" id="lotePasta" placeholder="Deixe vazio para todo estoque"></div>
-      </div>
-      <button class="primary" onclick="calcularCustoLote()">Calcular e aplicar custos</button>
-      <div id="custoResultado"></div>
-    </div>
-  </div>
-  <div id="orcamento" class="tab">
-    <div class="card">
-      <h2>Calculadora de orçamento</h2>
-      <textarea id="listaOrcamento" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;..."></textarea>
-      <div class="row">
-        <div class="col"><label>Nome do cliente</label><input type="text" id="clienteNome"></div>
-        <div class="col"><label>Título do lote / deck</label><input type="text" id="loteTitulo"></div>
-      </div>
-      <button class="primary" onclick="gerarOrcamento()">Gerar orçamento</button>
-      <button class="secondary" onclick="gerarPDF()" id="btnPDF" style="display:none;">Baixar PDF</button>
-      <div id="orcamentoResultado" style="display:none; margin-top:1rem;">
-        <div id="orcamentoTabela"></div>
-        <div id="orcamentoTotal" style="margin-top:1rem; font-size:1.15rem; font-weight:bold;"></div>
-      </div>
-    </div>
-  </div>
-  <div id="avaliador" class="tab">
-    <div class="card">
-      <h2>Avaliador de listas</h2>
-      <label>Nome do comandante ou tema</label>
-      <input type="text" id="avalNome">
-      <label>Lista (ex: 1 Sol Ring | 8.50)</label>
-      <textarea id="avalLista"></textarea>
-      <button class="primary" onclick="avaliarLista()">Avaliar lista</button>
-      <div id="avalResultado" style="display:none; margin-top:1rem;">
-        <h2 id="avalTitulo"></h2>
-        <div id="avalConteudo"></div>
-      </div>
-    </div>
-  </div>
   <div id="vitrine" class="tab">
     <div class="card">
       <h2>Vitrine</h2>
@@ -620,7 +578,7 @@
     </div>
     <div class="card">
       <h2>Contas</h2>
-      <p class="muted">Administrador edita tudo. Sócio vê Estoque, Pedidos e Financeiro, sem alterar. Cliente vê Estoque sem pastas, a Vitrine e pode montar listas no Deckbuilder.</p>
+      <p class="muted">Administrador edita tudo. Sócio vê Estoque, Pedidos e Financeiro. No Financeiro, só os IDPs ligados à conta dele. Cliente vê Estoque sem pastas, a Vitrine e pode montar listas no Deckbuilder.</p>
       <div id="listaUsuarios"></div>
       <h3>Nova conta</h3>
       <div class="filters">
@@ -648,6 +606,21 @@
       <button class="primary small" type="button" onclick="trocarSenhaAdmin()">Alterar senha</button>
     </div>
   </div>
+  <div id="auditoria" class="tab">
+    <div class="card">
+      <h2>Auditoria</h2>
+      <p class="muted">Registro de data e hora das tarefas feitas na plataforma.</p>
+      <div class="filters">
+        <div><label>De</label><input type="date" id="audDe" onchange="renderAuditoria()"></div>
+        <div><label>Até</label><input type="date" id="audAte" onchange="renderAuditoria()"></div>
+        <div><label>Usuário</label><input id="audUsuario" placeholder="Nome" oninput="renderAuditoria()"></div>
+        <div><label>Ação</label><input id="audAcao" placeholder="Ex.: baixa, importou" oninput="renderAuditoria()"></div>
+        <div><label>Busca</label><input id="audBusca" placeholder="Texto do registro" oninput="renderAuditoria()"></div>
+        <div style="align-self:end;"><button class="secondary small" type="button" onclick="limparFiltroAuditoria()">Limpar filtros</button></div>
+      </div>
+      <div id="listaAuditoria" style="max-height:70vh;overflow:auto;margin-top:0.6rem;"></div>
+    </div>
+  </div>
   <div id="ajuda" class="tab">
     <div class="card">
       <h2>Como usar</h2>
@@ -671,11 +644,31 @@
 const jsPDF = (window.jspdf && window.jspdf.jsPDF) || null;
 let usuarioAtual = null;
 const ABAS_POR_PAPEL = {
-  admin: ['estoque','pedidos','deckbuilder','vitrine','financeiro','custos','orcamento','avaliador','ajuda','config'],
+  admin: ['estoque','pedidos','deckbuilder','vitrine','financeiro','auditoria','ajuda','config'],
   socio: ['estoque','pedidos','financeiro'],
   cliente: ['estoque','vitrine','deckbuilder']
 };
 function podeEditar() { return !!(usuarioAtual && usuarioAtual.papel === 'admin'); }
+let sociosIdp = {};
+function ehSocio() { return !!(usuarioAtual && usuarioAtual.papel === 'socio'); }
+function atribuicoesSocio(user) {
+  const u = user || usuarioAtual;
+  if (!u) return [];
+  return Array.isArray(sociosIdp[String(u.id)]) ? sociosIdp[String(u.id)] : [];
+}
+function idpDoSocio(codigo, user) {
+  const idp = idpDe(codigo);
+  if (!idp) return false;
+  return atribuicoesSocio(user).some(a => a.idp === idp);
+}
+function modeloDoSocio(codigo, user) {
+  const idp = idpDe(codigo);
+  const a = atribuicoesSocio(user).find(x => x.idp === idp);
+  return a ? a.modelo : '';
+}
+function podeEditarLlpSocio(card) {
+  return ehSocio() && viewMode === 'socio' && modeloDoSocio(card && card.codigo) === 'Corretagem';
+}
 const fetchOriginal = window.fetch.bind(window);
 window.fetch = function(url, opts) {
   opts = opts ? Object.assign({}, opts) : {};
@@ -1694,6 +1687,7 @@ async function carregarRegrasPVS() {
       const data = await r.json();
       if (data && data.faixasA) {
         regrasPVS = Object.assign(regrasPVSPadrao(), data);
+        if (data.sociosIdp && typeof data.sociosIdp === 'object') sociosIdp = data.sociosIdp;
         localStorage.setItem('regrasPVS', JSON.stringify(regrasPVS));
       }
     }
@@ -1702,7 +1696,9 @@ async function carregarRegrasPVS() {
 }
 
 async function salvarRegrasPVS(recalcular) {
+  const guardado = sociosIdp;
   regrasPVS = lerRegrasDoFormulario();
+  regrasPVS.sociosIdp = guardado;
   localStorage.setItem('regrasPVS', JSON.stringify(regrasPVS));
   fetch('/api/config/regras-pvs', {
     method: 'PUT',
@@ -1957,30 +1953,36 @@ function excluirFiltrados() {
   salvarEstoqueServidor(true);
 }
 
+function cartasDoPainel() {
+  if (viewMode === 'socio' && ehSocio()) return estoque.filter(c => idpDoSocio(c.codigo));
+  return estoque;
+}
+
 function renderPastas() {
   const el = document.getElementById('listaPastas');
   if (!el) return;
+  const base = cartasDoPainel();
   const totais = new Map();
-  estoque.forEach(c => {
+  base.forEach(c => {
     const p = c.pasta || 'Geral';
     let s = totais.get(p);
-    if (!s) { s = { qtd: 0, llp: 0, pvs: 0 }; totais.set(p, s); }
+    if (!s) { s = { qtd: 0, llp: 0, pvs: 0, custo: 0 }; totais.set(p, s); }
     const q = parseFloat(c.qtd) || 0;
     s.qtd += q;
     s.llp += (parseFloat(c.ml) || 0) * q;
     s.pvs += (parseFloat(c.pvs) || 0) * q;
+    s.custo += (parseFloat(c.custo) || 0) * q;
   });
+  const nomes = (viewMode === 'socio' && ehSocio()) ? [...totais.keys()] : pastas;
   const selCusto = document.getElementById('custoAlvoPasta');
   if (selCusto) {
     const atual = selCusto.value;
-    selCusto.innerHTML = pastas.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    selCusto.innerHTML = nomes.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
     if (atual) selCusto.value = atual;
   }
-  el.innerHTML = pastas.map((p, i) => {
-    const st = totais.get(p) || { qtd: 0, llp: 0, pvs: 0 };
-    const qtd = st.qtd;
-    const llp = st.llp;
-    const pvs = st.pvs;
+  el.innerHTML = nomes.map((p) => {
+    const i = pastas.indexOf(p);
+    const st = totais.get(p) || { qtd: 0, llp: 0, pvs: 0, custo: 0 };
     const active = window.pastaAtiva === p ? 'border:2px solid var(--vermelho);' : 'border:1px solid var(--borda);';
     const img = pastasMeta[p] && pastasMeta[p].imagem;
     const bg = img
@@ -1989,9 +1991,10 @@ function renderPastas() {
     return `<div onclick="filtrarPorPasta(${i})" style="position:relative;display:inline-block;width:200px;margin:0.4rem;padding:1rem;border-radius:10px;cursor:pointer;${active}${bg}">
       ${podeEditar() ? `<button class="pasta-dots" title="Opções" onclick="event.stopPropagation();abrirMenuPasta(event, ${i})">⋯</button>` : ''}
       <div style="font-weight:600;color:var(--azul);padding-right:1.2rem;">${esc(p)}</div>
-      <div class="muted">${qtd} cartas</div>
-      <div class="muted">LLP ${formatMoney(llp)}</div>
-      <div class="muted">PVS ${formatMoney(pvs)}</div>
+      <div class="muted">${st.qtd} cartas</div>
+      <div class="muted">LLP ${formatMoney(st.llp)}</div>
+      <div class="muted">Custo ${formatMoney(st.custo)}</div>
+      <div class="muted">PVS ${formatMoney(st.pvs)}</div>
     </div>`;
   }).join('');
   const sel = document.getElementById('transferPasta');
@@ -2401,6 +2404,7 @@ async function adicionarAoEstoque() {
   renderPastas();
   renderEstoque();
   if (gravadas === novos.length) {
+    registrarAuditoria('Importou estoque', gravadas + ' cartas');
     const nomes = [...new Set(novos.map(c => c.pasta || 'Geral'))];
     alert(nomes.length === 1
       ? gravadas + ' cartas gravadas na pasta "' + nomes[0] + '".'
@@ -2497,11 +2501,12 @@ function calcularPVS(card) {
 
 let filtroTimer = null;
 let paginaEstoque = 0;
-const POR_PAGINA = 200;
+const POR_PAGINA = 150;
+const ORDEM_PT = new Intl.Collator('pt', { sensitivity: 'base', numeric: true });
 
 function aplicarFiltrosDebounced() {
   clearTimeout(filtroTimer);
-  filtroTimer = setTimeout(aplicarFiltros, 180);
+  filtroTimer = setTimeout(aplicarFiltros, 220);
 }
 
 function irPaginaEstoque(n) {
@@ -2519,6 +2524,7 @@ function aplicarFiltros() {
 
   filtered = estoque.filter(c => {
     if (pastaAtiva && (c.pasta || 'Geral') !== pastaAtiva) return false;
+    if (viewMode === 'socio' && ehSocio() && !idpDoSocio(c.codigo)) return false;
     if (nome && !(c.nome || '').toLowerCase().includes(nome) && !(c.nomePt || '').toLowerCase().includes(nome)) return false;
     if (cor && !(c.cor || '').toLowerCase().includes(cor)) return false;
     const idpFiltro = document.getElementById('fIdpBulk')?.value || '';
@@ -2533,12 +2539,12 @@ function aplicarFiltros() {
   });
 
   filtered.sort((a, b) => {
-    if (sort === 'nome-az') return (a.nome||'').localeCompare(b.nome||'');
-    if (sort === 'nome-za') return (b.nome||'').localeCompare(a.nome||'');
-    if (sort === 'nomept-az') return (a.nomePt||'').localeCompare(b.nomePt||'');
-    if (sort === 'nomept-za') return (b.nomePt||'').localeCompare(a.nomePt||'');
-    if (sort === 'set-az') return (a.set||'').localeCompare(b.set||'');
-    if (sort === 'set-za') return (b.set||'').localeCompare(a.set||'');
+    if (sort === 'nome-az') return ORDEM_PT.compare(a.nome || '', b.nome || '');
+    if (sort === 'nome-za') return ORDEM_PT.compare(b.nome || '', a.nome || '');
+    if (sort === 'nomept-az') return ORDEM_PT.compare(a.nomePt || '', b.nomePt || '');
+    if (sort === 'nomept-za') return ORDEM_PT.compare(b.nomePt || '', a.nomePt || '');
+    if (sort === 'set-az') return ORDEM_PT.compare(a.set || '', b.set || '');
+    if (sort === 'set-za') return ORDEM_PT.compare(b.set || '', a.set || '');
     if (sort === 'qtd-desc') return (b.qtd||0) - (a.qtd||0);
     if (sort === 'qtd-asc') return (a.qtd||0) - (b.qtd||0);
     if (sort === 'ml-desc') return (b.ml||0) - (a.ml||0);
@@ -2578,30 +2584,28 @@ function limparFiltros() {
 function atualizarResumo() {
   const el = document.getElementById('estoqueResumo');
   if (!el) return;
-  const qtd = estoque.reduce((s, c) => s + (parseFloat(c.qtd) || 0), 0);
-  const pvs = estoque.reduce((s, c) => s + (parseFloat(c.pvs) || 0) * (parseFloat(c.qtd) || 0), 0);
+  const base = cartasDoPainel();
+  let qtd = 0, pvs = 0, llp = 0, custo = 0, somaDesc = 0;
+  const por = { A: 0, B: 0, C: 0, D: 0 };
+  base.forEach(c => {
+    const q = parseFloat(c.qtd) || 0;
+    const v = (parseFloat(c.pvs) || 0) * q;
+    qtd += q;
+    pvs += v;
+    llp += (parseFloat(c.ml) || 0) * q;
+    custo += (parseFloat(c.custo) || 0) * q;
+    somaDesc += (parseFloat(c.desconto) || 0) * q;
+    const k = String(c.liquidez || 'C').toUpperCase();
+    if (por[k] == null) por.C += v; else por[k] += v;
+  });
   if (usuarioAtual && usuarioAtual.papel === 'cliente') {
     el.innerHTML = `<div style="font-weight:700;color:var(--azul);margin-bottom:0.35rem;">Estoque</div>
       <div>Cartas: <strong>${qtd}</strong></div>
       <div>PVS: <strong>${formatMoney(pvs)}</strong></div>`;
     return;
   }
-  const llp = estoque.reduce((s, c) => s + (parseFloat(c.ml) || 0) * (parseFloat(c.qtd) || 0), 0);
-  const custo = estoque.reduce((s, c) => s + (parseFloat(c.custo) || 0) * (parseFloat(c.qtd) || 0), 0);
-  const por = { A: 0, B: 0, C: 0, D: 0 };
-  estoque.forEach(c => {
-    const k = String(c.liquidez || 'C').toUpperCase();
-    const v = (parseFloat(c.pvs) || 0) * (parseFloat(c.qtd) || 0);
-    if (por[k] == null) por.C += v; else por[k] += v;
-  });
   const pct = (v) => pvs ? (v / pvs * 100).toFixed(1).replace('.', ',') : '0,0';
-  let somaDesc = 0, somaQ = 0;
-  estoque.forEach(c => {
-    const q = parseFloat(c.qtd) || 0;
-    somaDesc += (parseFloat(c.desconto) || 0) * q;
-    somaQ += q;
-  });
-  const media = somaQ ? (somaDesc / somaQ) : 0;
+  const media = qtd ? (somaDesc / qtd) : 0;
   el.innerHTML = `<div style="font-weight:700;color:var(--azul);margin-bottom:0.35rem;">Resumo do estoque</div>
     <div>Cartas: <strong>${qtd}</strong></div>
     <div>LLP: <strong>${formatMoney(llp)}</strong></div>
@@ -2623,11 +2627,14 @@ function setViewMode(mode) {
   document.getElementById('btnViewDetail').style.fontWeight = mode === 'detail' ? '700' : '400';
   const g = document.getElementById('btnViewGrid');
   if (g) g.style.fontWeight = mode === 'grid' ? '700' : '400';
+  const s = document.getElementById('btnViewSocio');
+  if (s) s.style.fontWeight = mode === 'socio' ? '700' : '400';
   const tabela = document.getElementById('tableContainer');
   const grade = document.getElementById('estoqueGrade');
   if (tabela) tabela.style.display = mode === 'grid' ? 'none' : '';
   if (grade) grade.style.display = mode === 'grid' ? 'flex' : 'none';
-  renderEstoque();
+  renderPastas();
+  aplicarFiltros();
 }
 
 const LOCKED = [];
@@ -2653,9 +2660,10 @@ function renderEstoque() {
   if (!cliente) simples.push(['ml','LLP']);
   simples.push(['pvs','PVS']);
   const detalhe = [['codigo','Código'],['qtd','Qde.'],['nomePt','NOME PT'],['nome','NOME EN'],['set','EDIÇÃO'],['setCode','EDIÇÃO (sigla)'],['cor','COR'],['raridade','Raridade'],['cond','Estado'],['lang','Idioma'],['extras','EXTRAS'],['obs','OBS'],['operacao','Operação'],['data','Data'],['depara','De/Para'],['ml','LLP'],['desconto','Desconto'],['custo','Custo'],['pvs','PVS'],['liquidez','Liquidez']];
-  const cols = viewMode === 'simple'
+  const socioCols = [['qtd','Qde.'],['nomePt','NOME PT'],['nome','NOME EN'],['set','EDIÇÃO'],['codigo','Código'],['pasta','Pasta'],['ml','LLP'],['custo','Custo'],['pvs','PVS']];
+  const cols = viewMode === 'socio' ? socioCols : (viewMode === 'simple'
     ? simples
-    : (cliente ? detalhe.filter(c => !['codigo','obs','operacao','depara','ml','desconto','custo'].includes(c[0])) : detalhe);
+    : (cliente ? detalhe.filter(c => !['codigo','obs','operacao','depara','ml','desconto','custo'].includes(c[0])) : detalhe));
 
   thead.innerHTML = (viewMode === 'detail' && editar ? '<th class="checkbox-col"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>' : '') +
     cols.map(c => `<th>${c[1]}<br><input type="text" class="col-filter" data-k="${c[0]}" placeholder="Filtrar" style="width:90%;font-size:0.75rem;margin-top:2px;"></th>`).join('') +
@@ -2717,9 +2725,11 @@ function renderEstoque() {
       let val = c[key] ?? '';
       if (key === 'ml' || key === 'custo' || key === 'pvs') val = formatMoney(val);
       else if (key === 'desconto') val = formatPct(val);
-      const locked = viewMode === 'simple' || !editar;
+      const liberaLlp = key === 'ml' && podeEditarLlpSocio(c);
+      const locked = !liberaLlp && (viewMode === 'simple' || viewMode === 'socio' || !editar);
       if (locked) {
-        html += `<td class="card-name" data-nome="${esc(c.nome)}" data-set="${esc(c.setCode || '')}">${esc(val)}</td>`;
+        const popup = (key === 'nome' || key === 'nomePt') ? ` class="card-name" data-nome="${esc(c.nome)}" data-set="${esc(c.setCode || '')}"` : '';
+        html += `<td${popup}>${esc(val)}</td>`;
       } else {
         const popup = (key === 'nome' || key === 'nomePt')
           ? ` class="card-name" data-nome="${esc(c.nome)}" data-set="${esc(c.setCode || '')}"`
@@ -2754,7 +2764,11 @@ function renderEstoque() {
         }
         renderEstoque();
       }
-      salvarEstoqueServidor();
+      if (ehSocio() && k === 'ml') salvarLlpSocio(filtered[i]);
+      else {
+        registrarAuditoria('Editou ' + k, (filtered[i].nome || '') + ' · ' + (filtered[i].codigo || ''));
+        salvarEstoqueServidor();
+      }
     };
   });
   atualizarResumo();
@@ -2775,6 +2789,7 @@ function removerLinha(i) {
   if (!item) return;
   const msg = `Tem certeza que deseja excluir ${item.nome || ''} (${item.set || '-'}, ${item.lang || '-'}, ${item.cond || '-'}, ${item.extras || '-'}) do estoque?`;
   if (!confirm(msg)) return;
+  registrarAuditoria('Excluiu carta', (item.nome || '') + ' · ' + (item.codigo || ''));
   filtered.splice(i, 1);
   const oi = estoque.indexOf(item);
   if (oi >= 0) estoque.splice(oi, 1);
@@ -3144,6 +3159,11 @@ async function carregarRegistros() {
   await semearEntradas();
   await completarCustoSaidas();
   renderIdpSelects();
+  if (regrasPVS && regrasPVS.sociosIdp && typeof regrasPVS.sociosIdp === 'object') sociosIdp = regrasPVS.sociosIdp;
+  const direto = await lerConfig('socios-idp');
+  if (direto && typeof direto === 'object' && !Array.isArray(direto) && !direto.error) sociosIdp = direto;
+  const aud = await lerConfig('auditoria');
+  if (Array.isArray(aud)) auditoria = aud;
 }
 
 function normNome(s) {
@@ -3287,6 +3307,7 @@ function renderPedidoTabela() {
       <div>Frete: ${formatMoney(conta.frete)}</div>
       <div style="font-size:1.15rem;font-weight:bold;">Total: ${formatMoney(conta.total)}</div>
     </div>
+    ${htmlResumoIdp(pedidoAtual.itens)}
     <h3 style="margin-top:1rem;">Adicionar itens</h3>
     <div class="filters">
       <div><label>Nome</label><input type="text" id="addItemNome" placeholder="Nome em inglês"></div>
@@ -3848,6 +3869,7 @@ async function darBaixa() {
   document.getElementById('pedResultado').style.display = 'none';
   pedidoAtual = null;
   let msg = 'Baixa registrada. Código: ' + codigo + '. Cartas retiradas: ' + cartas + '.';
+  registrarAuditoria('Deu baixa', codigo + ' · ' + (registro.cliente || '') + ' · ' + cartas + ' cartas');
   if (faltou.length) msg += '\n\nNão achei no estoque:\n' + faltou.slice(0, 12).join('\n');
   alert(msg);
 }
@@ -3932,6 +3954,7 @@ function visualizarSaida(i, key) {
   });
   html += `</tbody></table>
     <h3>Total: ${formatMoney(p.total)} · ${totalCards} cartas</h3>
+    ${htmlResumoIdp(itens)}
     <button class="primary" onclick="imprimirSaida(${i})">Imprimir Saída</button>
     <button class="secondary" onclick="document.getElementById('modalSaida').remove()">Fechar</button>
   </div>`;
@@ -3965,6 +3988,7 @@ document.querySelectorAll('nav button').forEach(btn => {
     btn.classList.add('active');
     document.getElementById(btn.dataset.tab).classList.add('active');
     if (btn.dataset.tab === 'financeiro') renderFinanceiro();
+    if (btn.dataset.tab === 'auditoria') renderAuditoria();
     if (btn.dataset.tab === 'deckbuilder') preencherNomesDeck();
   });
 });
@@ -4147,6 +4171,7 @@ async function cancelarSaida(i) {
   renderPastas();
   renderHistorico();
   if (document.getElementById('financeiro')?.classList.contains('active')) renderFinanceiro();
+  registrarAuditoria('Cancelou saída', p.codigo || '');
   alert('Saída cancelada. As cartas voltaram ao estoque.');
 }
 
@@ -4271,6 +4296,7 @@ function calcularFinanceiro() {
     if (!dentroDoPeriodo(d, ini, fim)) return;
     (p.itens || []).forEach((it, ii) => {
       if (!it.encontrado) return;
+      if (ehSocio() && !idpDoSocio(it.codigoEntrada)) return;
       if (!passaFiltroCodigo(it.codigoEntrada, idp, cod)) return;
       const qtd = parseFloat(it.qtd) || 0;
       const preco = parseFloat(it.preco) || 0;
@@ -4298,6 +4324,7 @@ function calcularFinanceiro() {
     const d = dataRegistro(e.data);
     if (!dentroDoPeriodo(d, ini, fim)) return;
     if (!passaFiltroCodigo(e.codigo, idp, cod)) return;
+    if (ehSocio() && !idpDoSocio(e.codigo)) return;
     entradas.push({ data: d, saida: '', cliente: '', codigo: e.codigo || '', nome: e.nome || '', qtd: parseFloat(e.qtd) || 0, preco: parseFloat(e.pvs) || 0, custo: parseFloat(e.custo) || 0, total: (parseFloat(e.qtd) || 0) * (parseFloat(e.custo) || 0), status: 'Entrada', pasta: e.pasta || '' });
   });
   pedidosHistorico.forEach(p => {
@@ -4307,7 +4334,7 @@ function calcularFinanceiro() {
     const todos = (p.itens || []).filter(it => it.encontrado);
     const ativos = todos.filter(it => !it.cancelada);
     const baseTodos = todos.reduce((s, it) => s + (parseFloat(it.qtd) || 0) * (parseFloat(it.preco) || 0), 0);
-    const parte = ativos.filter(it => passaFiltroCodigo(it.codigoEntrada, idp, cod)).reduce((s, it) => s + (parseFloat(it.qtd) || 0) * (parseFloat(it.preco) || 0), 0);
+    const parte = ativos.filter(it => (!ehSocio() || idpDoSocio(it.codigoEntrada)) && passaFiltroCodigo(it.codigoEntrada, idp, cod)).reduce((s, it) => s + (parseFloat(it.qtd) || 0) * (parseFloat(it.preco) || 0), 0);
     if (!(parte > 0) || !(baseTodos > 0)) return;
     const ratio = parte / baseTodos;
     const desc = baseTodos * ((parseFloat(p.descontoPct) || 0) / 100) * ratio;
@@ -4432,6 +4459,118 @@ function preencherDlFin(id, valores) {
   el.innerHTML = uniq.slice(0, 400).map(v => `<option value="${esc(v)}"></option>`).join('');
 }
 
+function htmlResumoIdp(itens) {
+  const mapa = {};
+  let custo = 0, venda = 0;
+  (itens || []).forEach(it => {
+    if (!it.encontrado || it.cancelada) return;
+    const q = parseFloat(it.qtd) || 0;
+    const cu = (parseFloat(it.custo) || 0) * q;
+    const vd = (parseFloat(it.preco) || 0) * q;
+    const idp = idpDe(it.codigoEntrada) || 'SEM';
+    if (!mapa[idp]) mapa[idp] = { custo: 0, venda: 0 };
+    mapa[idp].custo += cu;
+    mapa[idp].venda += vd;
+    custo += cu;
+    venda += vd;
+  });
+  const linhas = Object.keys(mapa).sort().map(idp => {
+    const x = mapa[idp];
+    return '<div>' + esc(idp) + ': custo ' + formatMoney(x.custo) + ' · lucro ' + formatMoney(x.venda - x.custo) + '</div>';
+  }).join('');
+  return '<div style="margin-top:0.6rem;padding:0.6rem;border:1px solid var(--borda);border-radius:8px;">' +
+    '<div><strong>Custo total:</strong> ' + formatMoney(custo) + '</div>' +
+    '<div><strong>Lucro total:</strong> ' + formatMoney(venda - custo) + '</div>' +
+    linhas + '</div>';
+}
+
+function htmlCodigoFin(codigo) {
+  const c = String(codigo || '').trim();
+  if (!c) return '-';
+  return '<span class="codigo-idp" data-codigo="' + esc(c) + '">' + esc(c) + '</span>';
+}
+
+function htmlDescricaoIdp(idp) {
+  if (!idp) return 'Sem IDP neste código.';
+  if (ehSocio()) {
+    const meu = atribuicoesSocio().find(a => a.idp === idp);
+    if (!meu) return '<strong>' + esc(idp) + '</strong><br>Sem descrição.';
+    return '<strong>' + esc(idp) + '</strong> · ' + esc(meu.modelo || '') + '<br>' + esc(meu.descricao || 'Sem descrição.');
+  }
+  const lista = [];
+  Object.keys(sociosIdp).forEach(uid => {
+    (sociosIdp[uid] || []).forEach(a => { if (a.idp === idp) lista.push(a); });
+  });
+  if (!lista.length) return '<strong>' + esc(idp) + '</strong><br>Sem descrição cadastrada.';
+  return '<strong>' + esc(idp) + '</strong><br>' + lista.map(a => esc(a.nome || 'Sócio') + ' · ' + esc(a.modelo || '') + '<br>' + esc(a.descricao || 'Sem descrição.')).join('<hr style="border:0;border-top:1px solid #3a4a55;margin:0.35rem 0;">');
+}
+
+let auditoria = [];
+let audTimer = null;
+function registrarAuditoria(acao, detalhe) {
+  if (!usuarioAtual) return;
+  auditoria.unshift({
+    id: 'aud_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    quando: new Date().toISOString(),
+    usuario: usuarioAtual.nome || usuarioAtual.login || '',
+    papel: usuarioAtual.papel || '',
+    acao: String(acao || ''),
+    detalhe: String(detalhe || '')
+  });
+  if (auditoria.length > 2000) auditoria.length = 2000;
+  clearTimeout(audTimer);
+  audTimer = setTimeout(() => { salvarConfig('auditoria', auditoria).catch(() => {}); }, 500);
+}
+
+function renderAuditoria() {
+  const el = document.getElementById('listaAuditoria');
+  if (!el) return;
+  const de = document.getElementById('audDe')?.value || '';
+  const ate = document.getElementById('audAte')?.value || '';
+  const usu = (document.getElementById('audUsuario')?.value || '').trim().toLowerCase();
+  const acao = (document.getElementById('audAcao')?.value || '').trim().toLowerCase();
+  const busca = (document.getElementById('audBusca')?.value || '').trim().toLowerCase();
+  const lista = auditoria.filter(ev => {
+    const dia = String(ev.quando || '').slice(0, 10);
+    if (de && dia < de) return false;
+    if (ate && dia > ate) return false;
+    if (usu && !String(ev.usuario || '').toLowerCase().includes(usu)) return false;
+    if (acao && !String(ev.acao || '').toLowerCase().includes(acao)) return false;
+    if (busca && !(String(ev.acao || '') + ' ' + String(ev.detalhe || '') + ' ' + String(ev.usuario || '')).toLowerCase().includes(busca)) return false;
+    return true;
+  });
+  el.innerHTML = lista.length ? '<table><thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>' +
+    lista.slice(0, 400).map(ev => '<tr><td>' + esc(formatarQuando(ev.quando)) + '</td><td>' + esc(ev.usuario) + '</td><td>' + esc(ev.acao) + '</td><td>' + esc(ev.detalhe) + '</td></tr>').join('') +
+    '</tbody></table>' + (lista.length > 400 ? '<p class="muted">Mostrando 400 de ' + lista.length + '.</p>' : '') : '<p class="muted">Nenhum registro com esse filtro.</p>';
+}
+
+function limparFiltroAuditoria() {
+  ['audDe','audAte','audUsuario','audAcao','audBusca'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  renderAuditoria();
+}
+
+async function salvarLlpSocio(card) {
+  if (!card) return;
+  registrarAuditoria('Alterou LLP', (card.nome || '') + ' · ' + (card.codigo || '') + ' → ' + formatMoney(card.ml));
+  if (!card.id) {
+    alert('Esta carta ainda não tem id no banco. Recarregue a página e tente de novo.');
+    return;
+  }
+  try {
+    const r = await fetch('/api/estoque/' + card.id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ml: card.ml, pvs: card.pvs, custo: card.custo, pvs_manual: card.pvsManual ? 1 : 0 })
+    });
+    if (!r.ok && !window._avisouLlpSocio) {
+      window._avisouLlpSocio = true;
+      alert('O LLP mudou nesta tela, mas o servidor recusou a gravação do sócio. O administrador precisa atualizar o servidor para essa alteração ficar salva.');
+    }
+  } catch (e) {
+    alert('Não consegui gravar o LLP.');
+  }
+}
+
 function renderFinanceiro() {
   const box = document.getElementById('finResumo');
   if (!box) return;
@@ -4451,7 +4590,8 @@ function renderFinanceiro() {
   const df = document.getElementById('finAte')?.value || '';
   const faixa = (di || df) ? `${di ? di.split('-').reverse().join('/') : 'início'} até ${df ? df.split('-').reverse().join('/') : 'hoje'}` : 'todo o histórico';
   const nomesGrupo = { dia: 'dia', semana: 'semana', mes: 'mês', trimestre: 'trimestre', semestre: 'semestre', ano: 'ano' };
-  box.innerHTML = `<p class="muted">Mostrando ${esc(faixa)}, agrupado por ${esc(nomesGrupo[grupo] || grupo)}.</p>
+  if (ehSocio() && !atribuicoesSocio().length) box.innerHTML = '<div class="alert">Nenhum IDP foi associado a esta conta. Peça ao administrador em Configurações / Contas.</div>';
+  else box.innerHTML = `<p class="muted">Mostrando ${esc(faixa)}, agrupado por ${esc(nomesGrupo[grupo] || grupo)}.</p>
     <div class="stat"><div class="muted">Faturamento</div><strong>${formatMoney(t.faturamento)}</strong></div>
     <div class="stat"><div class="muted">Custo das vendas</div><strong>${formatMoney(t.custo)}</strong></div>
     <div class="stat"><div class="muted">Fretes (${t.nFretes})</div><strong>${formatMoney(t.fretes)}</strong></div>
@@ -4469,13 +4609,13 @@ function renderFinanceiro() {
   document.getElementById('finSaidas').innerHTML = `<table><thead><tr>${headS}</tr></thead><tbody>`
     + (vis.saidas.map(s => {
       const marca = adminFin ? `<td><input type="checkbox" class="fin-item-check" data-pi="${s.pi}" data-ii="${s.ii}" ${s.itemCancelada ? 'disabled' : ''}></td>` : '';
-      return `<tr>${marca}<td>${esc(finTexto(s,'data'))}</td><td>${esc(s.saida)}</td><td>${esc(s.cliente)}</td><td>${esc(s.codigo || '-')}</td><td>${esc(s.nome)}</td><td>${s.qtd}</td><td>${formatMoney(s.llp)}</td><td>${formatMoney(s.custo)}</td><td>${formatMoney(s.preco)}</td><td>${formatMoney(s.total)}</td><td>${esc(s.status)}</td></tr>`;
+      return `<tr>${marca}<td>${esc(finTexto(s,'data'))}</td><td>${esc(s.saida)}</td><td>${esc(s.cliente)}</td><td>${htmlCodigoFin(s.codigo)}</td><td>${esc(s.nome)}</td><td>${s.qtd}</td><td>${formatMoney(s.llp)}</td><td>${formatMoney(s.custo)}</td><td>${formatMoney(s.preco)}</td><td>${formatMoney(s.total)}</td><td>${esc(s.status)}</td></tr>`;
     }).join('') || `<tr><td colspan="${adminFin ? 12 : 11}">Nenhuma saída nesse filtro.</td></tr>`)
     + '</tbody></table>';
   const colsS = [['data','Data'],['saida','Saída'],['cliente','Cliente'],['codigo','Código'],['nome','Carta'],['qtd','Qtd'],['preco','Preço'],['custo','Custo'],['total','Total'],['status','Status']];
   const headE = colsS.map(([k, label]) => thFin('e', k, label)).join('') + thFin('e', 'pasta', 'Pasta');
   document.getElementById('finEntradas').innerHTML = `<table><thead><tr>${headE}</tr></thead><tbody>`
-    + (vis.entradas.map(e => `<tr><td>${esc(finTexto(e,'data'))}</td><td>${esc(e.saida || '-')}</td><td>${esc(e.cliente || '-')}</td><td>${esc(e.codigo || '-')}</td><td>${esc(e.nome)}</td><td>${e.qtd}</td><td>${formatMoney(e.preco)}</td><td>${formatMoney(e.custo)}</td><td>${formatMoney(e.total)}</td><td>${esc(e.status)}</td><td>${esc(e.pasta || '-')}</td></tr>`).join('') || '<tr><td colspan="11">Nenhuma entrada nesse filtro.</td></tr>')
+    + (vis.entradas.map(e => `<tr><td>${esc(finTexto(e,'data'))}</td><td>${esc(e.saida || '-')}</td><td>${esc(e.cliente || '-')}</td><td>${htmlCodigoFin(e.codigo)}</td><td>${esc(e.nome)}</td><td>${e.qtd}</td><td>${formatMoney(e.preco)}</td><td>${formatMoney(e.custo)}</td><td>${formatMoney(e.total)}</td><td>${esc(e.status)}</td><td>${esc(e.pasta || '-')}</td></tr>`).join('') || '<tr><td colspan="11">Nenhuma entrada nesse filtro.</td></tr>')
     + '</tbody></table>';
   const pares = [['data','Data'],['saida','Saida'],['cliente','Cliente'],['codigo','Codigo'],['nome','Carta'],['qtd','Qtd'],['preco','Preco'],['custo','Custo'],['total','Total'],['status','Status']];
   pares.forEach(([key, id]) => {
@@ -4521,6 +4661,7 @@ async function cancelarItensFinanceiro() {
   renderPastas();
   renderHistorico();
   renderFinanceiro();
+  registrarAuditoria('Cancelou itens', n + ' item(ns)');
   alert(n + ' item(ns) cancelado(s). As cartas voltaram para a pasta de onde saíram.');
 }
 
@@ -6300,12 +6441,26 @@ function copiarLinkDeck(id) {
 function renderListaDecks() {
   const el = document.getElementById('listaDecksSalvos');
   if (!el) return;
-  if (!decksSalvos.length) { el.innerHTML = '<p class="muted">Nenhum deck salvo ainda.</p>'; return; }
-  el.innerHTML = '<h3>Decks salvos</h3>' + decksSalvos.map(d => {
+  const q = String(window._buscaDeck || '').trim().toLowerCase();
+  const lista = !decksSalvos.length ? [] : decksSalvos.filter(d => {
+    const nome = String((d.meta && d.meta.nome) || d.nome || '').toLowerCase();
+    return !q || nome.indexOf(q) >= 0;
+  });
+  let html = '<h3>Decks salvos</h3><input id="buscaDeckSalvo" placeholder="Buscar pelo nome" value="' + esc(window._buscaDeck || '') + '" oninput="window._deckFoco=1;window._buscaDeck=this.value;window._deckBuscaPos=this.selectionStart;renderListaDecks()" style="max-width:280px;margin:0.2rem 0 0.6rem;">';
+  if (!decksSalvos.length) html += '<p class="muted">Nenhum deck salvo ainda.</p>';
+  else if (!lista.length) html += '<p class="muted">Nenhum deck com esse nome.</p>';
+  else html += '<div style="display:flex;flex-wrap:wrap;gap:0.4rem;">' + lista.map(d => {
     const nome = esc((d.meta && d.meta.nome) || d.nome || 'Deck');
-    const marca = d.vitrine ? ' · na vitrine' : '';
-    return '<div style="display:flex;gap:0.4rem;align-items:center;margin:0.25rem 0;flex-wrap:wrap;"><button class="secondary small" type="button" onclick="abrirDeckSalvo(\'' + d.id + '\')">' + nome + '</button><span class="muted">' + (d.itens || []).reduce((s, it) => s + (parseInt(it.qtd, 10) || 1), 0) + ' cartas' + marca + '</span></div>';
-  }).join('');
+    const n = (d.itens || []).reduce((s, it) => s + (parseInt(it.qtd, 10) || 1), 0);
+    return '<button class="secondary small" type="button" style="text-align:left;max-width:220px;" onclick="abrirDeckSalvo(\'' + d.id + '\')">' + nome + '<div class="muted">' + n + ' cartas' + (d.vitrine ? ' · vitrine' : '') + '</div></button>';
+  }).join('') + '</div>';
+  el.innerHTML = html;
+  const campo = document.getElementById('buscaDeckSalvo');
+  if (campo && window._deckFoco) {
+    campo.focus();
+    const pos = Math.min(window._deckBuscaPos == null ? campo.value.length : window._deckBuscaPos, campo.value.length);
+    campo.setSelectionRange(pos, pos);
+  }
 }
 
 function abrirDeckSalvo(id) {
@@ -6820,6 +6975,14 @@ function aplicarPermissoes() {
   });
   const box = document.getElementById('quemEsta');
   if (box) box.innerHTML = '<div>' + esc(usuarioAtual.nome) + '</div><div class="muted">' + (NOME_PAPEL[papel] || papel) + '</div><button class="secondary small" type="button" onclick="sair()">Sair</button>';
+  const btnSocio = document.getElementById('btnViewSocio');
+  if (btnSocio) btnSocio.style.display = papel === 'socio' ? '' : 'none';
+  if (papel === 'socio') {
+    viewMode = 'socio';
+    const det = document.getElementById('btnViewDetail');
+    if (det) det.style.fontWeight = '400';
+    if (btnSocio) btnSocio.style.fontWeight = '700';
+  }
   const primeira = document.querySelector('nav button[data-tab="' + abas[0] + '"]');
   if (primeira) primeira.click();
   if (papel === 'admin') carregarUsuarios();
@@ -6842,6 +7005,7 @@ async function entrar() {
     usuarioAtual = data.usuario;
     document.getElementById('telaLogin').style.display = 'none';
     erro.textContent = '';
+    registrarAuditoria('Entrou', usuarioAtual.login || '');
     await abrirPlataforma();
   } catch (e) {
     erro.textContent = 'O servidor não respondeu. Confira se os arquivos novos já estão no ar.';
@@ -6869,7 +7033,7 @@ async function abrirPlataforma() {
     prepararFinanceiro();
   }
   renderPastas();
-  renderEstoque();
+  aplicarFiltros();
   if (usuarioAtual.papel === 'admin') await carregarDecksSalvos();
   renderVitrine();
 }
@@ -6886,18 +7050,86 @@ async function iniciarSessao() {
   } catch (e) {}
 }
 
+function htmlFormSocioIdp(u) {
+  const lista = sociosIdp[String(u.id)] || [];
+  const opts = idps.map(id => '<option value="' + esc(id) + '">' + esc(id) + '</option>').join('');
+  const rows = lista.map((a, i) => {
+    const opIdp = idps.map(id => '<option value="' + esc(id) + '"' + (id === a.idp ? ' selected' : '') + '>' + esc(id) + '</option>').join('');
+    return '<div class="filters" style="margin:0.35rem 0;">' +
+      '<div><label>IDP</label><select onchange="editarSocioIdp(' + u.id + ',' + i + ',\'idp\',this.value)">' + opIdp + '</select></div>' +
+      '<div><label>Modelo</label><select onchange="editarSocioIdp(' + u.id + ',' + i + ',\'modelo\',this.value)">' +
+      '<option' + (a.modelo === 'Corretagem' ? ' selected' : '') + '>Corretagem</option>' +
+      '<option' + (a.modelo === 'Sociedade' ? ' selected' : '') + '>Sociedade</option></select></div>' +
+      '<div style="flex:1;min-width:240px;"><label>Descrição</label><textarea rows="2" onchange="editarSocioIdp(' + u.id + ',' + i + ',\'descricao\',this.value)">' + esc(a.descricao || '') + '</textarea></div>' +
+      '<div style="align-self:end;"><button class="secondary small" type="button" style="background:#c41e3a;" onclick="removerSocioIdp(' + u.id + ',' + i + ')">Remover</button></div>' +
+      '</div>';
+  }).join('');
+  return '<div style="padding:0.4rem 0 0.6rem;"><strong>IDPs deste sócio</strong>' + rows +
+    '<div class="filters"><div><label>Novo IDP</label><select id="novoIdpSocio' + u.id + '">' + opts + '</select></div>' +
+    '<div style="align-self:end;"><button class="secondary small" type="button" onclick="adicionarSocioIdp(' + u.id + ')">Adicionar IDP</button></div></div></div>';
+}
+
+function editarSocioIdp(uid, i, campo, valor) {
+  const lista = sociosIdp[String(uid)] || [];
+  if (!lista[i]) return;
+  lista[i][campo] = campo === 'idp' ? String(valor || '').toUpperCase() : valor;
+  sociosIdp[String(uid)] = lista;
+  persistirSociosIdp();
+  if (campo !== 'descricao') carregarUsuarios();
+}
+
+function adicionarSocioIdp(uid) {
+  const sel = document.getElementById('novoIdpSocio' + uid);
+  const idp = sel ? sel.value : (idps[0] || '');
+  if (!idp) { alert('Crie um IDP antes.'); return; }
+  const lista = sociosIdp[String(uid)] || [];
+  if (lista.some(a => a.idp === idp)) { alert('Esse IDP já está neste sócio.'); return; }
+  const nome = (document.querySelector('#listaUsuarios tr td') && '') || '';
+  lista.push({ idp, modelo: 'Corretagem', descricao: '', nome: nomeSocio(uid) });
+  sociosIdp[String(uid)] = lista;
+  persistirSociosIdp();
+  registrarAuditoria('Associou IDP', nomeSocio(uid) + ' · ' + idp);
+  carregarUsuarios();
+}
+
+function removerSocioIdp(uid, i) {
+  const lista = sociosIdp[String(uid)] || [];
+  const sai = lista[i];
+  lista.splice(i, 1);
+  sociosIdp[String(uid)] = lista;
+  persistirSociosIdp();
+  registrarAuditoria('Removeu IDP', nomeSocio(uid) + ' · ' + (sai ? sai.idp : ''));
+  carregarUsuarios();
+}
+
+function nomeSocio(uid) {
+  const u = (window._usuarios || []).find(x => String(x.id) === String(uid));
+  return u ? u.nome : ('usuário ' + uid);
+}
+
+async function persistirSociosIdp() {
+  regrasPVS.sociosIdp = sociosIdp;
+  try { localStorage.setItem('regrasPVS', JSON.stringify(regrasPVS)); } catch (e) {}
+  try { await salvarConfig('regras-pvs', regrasPVS); } catch (e) { alert('Não consegui gravar os IDPs do sócio.'); }
+  try { await salvarConfig('socios-idp', sociosIdp); } catch (e) {}
+}
+
 async function carregarUsuarios() {
   const el = document.getElementById('listaUsuarios');
   if (!el || !podeEditar()) return;
   const r = await fetch('/api/usuarios');
   if (!r.ok) { el.textContent = 'Não consegui listar as contas.'; return; }
   const lista = await r.json();
-  el.innerHTML = '<table><thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th></th></tr></thead><tbody>' +
-    lista.map(u => '<tr><td>' + esc(u.nome) + (u.ativo ? '' : ' (inativa)') + '</td><td>' + esc(u.login) + '</td><td>' + esc(NOME_PAPEL[u.papel] || u.papel) + '</td><td>' +
-      '<button class="secondary small" type="button" onclick="trocarPerfilConta(' + u.id + ',\'' + u.papel + '\')">Mudar perfil</button> ' +
+  window._usuarios = lista;
+  lista.forEach(u => { (sociosIdp[String(u.id)] || []).forEach(a => { a.nome = u.nome; }); });
+  el.innerHTML = '<table><thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th></th></tr></thead><tbody>' + lista.map(u => {
+    const acoes = '<button class="secondary small" type="button" onclick="trocarPerfilConta(' + u.id + ',\'' + u.papel + '\')">Mudar perfil</button> ' +
       '<button class="secondary small" type="button" onclick="trocarSenhaConta(' + u.id + ')">Nova senha</button> ' +
-      '<button class="secondary small" type="button" onclick="alternarConta(' + u.id + ',' + (u.ativo ? 0 : 1) + ')">' + (u.ativo ? 'Desativar' : 'Reativar') + '</button>' +
-      '</td></tr>').join('') + '</tbody></table>';
+      '<button class="secondary small" type="button" onclick="alternarConta(' + u.id + ',' + (u.ativo ? 0 : 1) + ')">' + (u.ativo ? 'Desativar' : 'Reativar') + '</button>';
+    let extra = '';
+    if (u.papel === 'socio') extra = '<tr><td colspan="4">' + htmlFormSocioIdp(u) + '</td></tr>';
+    return '<tr><td>' + esc(u.nome) + (u.ativo ? '' : ' (inativa)') + '</td><td>' + esc(u.login) + '</td><td>' + esc(NOME_PAPEL[u.papel] || u.papel) + '</td><td>' + acoes + '</td></tr>' + extra;
+  }).join('') + '</tbody></table>';
 }
 
 async function criarConta() {
@@ -6916,6 +7148,7 @@ async function criarConta() {
   document.getElementById('novaContaLogin').value = '';
   document.getElementById('novaContaSenha').value = '';
   carregarUsuarios();
+  registrarAuditoria('Criou conta', login + ' · ' + papel);
   alert('Conta criada.');
 }
 
@@ -6952,6 +7185,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const pub = location.pathname.match(/^\/d\/([A-Za-z0-9_-]+)/);
   if (pub) { abrirDeckPublico(pub[1]); return; }
   iniciarSessao();
+});
+const idpPopup = document.createElement('div');
+idpPopup.id = 'idpPopup';
+idpPopup.style.cssText = 'display:none;position:fixed;z-index:7000;max-width:320px;background:#1b2330;color:#e8e6e3;border:1px solid #3a4a55;border-radius:8px;padding:0.6rem 0.75rem;font-size:0.85rem;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.35);';
+document.body.appendChild(idpPopup);
+document.addEventListener('mouseover', (ev) => {
+  const el = ev.target.closest ? ev.target.closest('.codigo-idp') : null;
+  if (!el) { idpPopup.style.display = 'none'; return; }
+  idpPopup.innerHTML = htmlDescricaoIdp(idpDe(el.dataset.codigo));
+  idpPopup.style.display = 'block';
+  idpPopup.style.left = Math.min(ev.clientX + 14, window.innerWidth - 340) + 'px';
+  idpPopup.style.top = Math.min(ev.clientY + 14, window.innerHeight - 140) + 'px';
 });
 function linhaCardPopup(card, extra) {
   if (card && card.vitrine) {
