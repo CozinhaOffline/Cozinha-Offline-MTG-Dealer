@@ -127,7 +127,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 08/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 09/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -1309,7 +1309,7 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
           return;
         }
         const importados = results.data.map(row => {
-          let nome, nomePt = '', qtd, set, setCode = '', cond, lang, extras, foil, pasta, ml = 0, scryfallId = '', cor = '', raridade = '', obs = '', desconto = 0;
+          let nome, nomePt = '', qtd, set, setCode = '', cond, lang, extras, foil, pasta, ml = 0, scryfallId = '', cor = '', raridade = '', obs = '', desconto = 0, numero = '';
           let codigoArquivo = '', pastaArquivo = '', custoArquivo = null, pvsArquivo = null;
           if (type === 'costorage') {
             nome = getField(row, ['CARD EN', 'Card EN', 'Nome EN']);
@@ -1333,6 +1333,7 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
             const pvsRaw = getField(row, ['PVS', 'Pvs']);
             if (custoRaw) custoArquivo = parseMoney(custoRaw);
             if (pvsRaw) pvsArquivo = parseMoney(pvsRaw);
+            numero = getField(row, ['Card #', 'Número', 'Numero', 'Nº', 'NUMERO', 'Collector number']);
           } else if (type === 'ligamagic') {
             nome = getField(row, ['Card (EN)', 'Card (PT)', 'Card', 'Nome', 'Name', 'Card Name', 'CardName']);
             qtd = parseInt(getField(row, ['Quantidade', 'Quantity', 'Qty', 'Qtd', 'Qtde'])) || 1;
@@ -1345,6 +1346,7 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
             extras = getField(row, ['Extras', 'Extra', 'Foil']);
             foil = /foil|true|yes|1/i.test(extras || '');
             pasta = getField(row, ['Coleção', 'Colecao', 'Pasta', 'Binder', 'Folder']) || 'Ligamagic';
+            numero = getField(row, ['Card #', 'Card#', 'Número', 'Numero', 'Collector number']);
             const mlRaw = getField(row, ['Menor P. Compra', 'Menor Preço', 'Menor Preco', 'ML', 'Preço', 'Preco', 'Menor']);
             ml = parseFloat((mlRaw || '0').replace(',', '.')) || 0;
           } else {
@@ -1354,6 +1356,7 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
             set = getField(row, ['Set name', 'Set Name', 'Set', 'Edition', 'Edição', 'Setname', 'Edition Name']);
             setCode = getField(row, ['Set code', 'Set Code', 'Setcode', 'SetCode', 'Edition Code', 'Set_code']);
             scryfallId = getField(row, ['Scryfall ID', 'ScryfallID', 'Scryfall Id', 'scryfall_id']);
+            numero = getField(row, ['Collector number', 'Collector Number', 'Collector #', 'Number', 'Card #']);
             // Mapeamento de nomes comuns de sets de Commander para códigos
             if (!setCode && set) {
               const setMap = {
@@ -1386,6 +1389,9 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
             pasta = getField(row, ['Binder Name', 'Binder', 'List', 'Folder', 'Pasta', 'Binder name', 'BinderName']) || 'Geral';
           }
           if (!nome) return null;
+          const marcado = marcarNumero(extras, numero);
+          extras = marcado.extras;
+          numero = marcado.numero;
           const card = {
             nome: nome.trim(),
             nomePt: typeof nomePt !== 'undefined' ? nomePt : '',
@@ -1393,6 +1399,7 @@ document.getElementById('csvFile').addEventListener('change', function(e) {
             set: set || '',
             setCode: (setCode || '').toLowerCase().trim(),
             scryfallId: scryfallId || '',
+            numero: numero || '',
             cond: cond || 'NM',
             lang: lang || 'EN',
             extras: extras || '',
@@ -2728,12 +2735,10 @@ function renderEstoque() {
       const liberaLlp = key === 'ml' && podeEditarLlpSocio(c);
       const locked = !liberaLlp && (viewMode === 'simple' || viewMode === 'socio' || !editar);
       if (locked) {
-        const popup = (key === 'nome' || key === 'nomePt') ? ` class="card-name" data-nome="${esc(c.nome)}" data-set="${esc(c.setCode || '')}"` : '';
+        const popup = (key === 'nome' || key === 'nomePt') ? attrsNome(c) : '';
         html += `<td${popup}>${esc(val)}</td>`;
       } else {
-        const popup = (key === 'nome' || key === 'nomePt')
-          ? ` class="card-name" data-nome="${esc(c.nome)}" data-set="${esc(c.setCode || '')}"`
-          : '';
+        const popup = (key === 'nome' || key === 'nomePt') ? attrsNome(c) : '';
         html += `<td${popup}><input class="edit-input" data-i="${i}" data-k="${key}" value="${esc(val)}"></td>`;
       }
     });
@@ -2776,8 +2781,8 @@ function renderEstoque() {
 
 function htmlTileEstoque(c) {
   const pronto = typeof imagemScan === 'function' ? imagemScan(c, 'small') : '';
-  return '<div class="vitrine-tile card-name" data-nome="' + esc(c.nome) + '" data-set="' + esc(c.setCode || '') + '" data-setcode="' + esc(c.setCode || '') + '" data-scryfall="' + esc(c.scryfallId || '') + '">' +
-    '<img class="scan-carta" alt="' + esc(c.nome) + '" data-nome="' + esc(c.nome) + '" data-setcode="' + esc(c.setCode || '') + '" data-edicao="' + esc(c.set || '') + '" data-scryfall="' + esc(c.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">' +
+  return '<div class="vitrine-tile card-name"' + attrsNome(c) + '>' +
+    '<img class="scan-carta" alt="' + esc(c.nome) + '" data-nome="' + esc(c.nome) + '" data-setcode="' + esc(c.setCode || '') + '" data-edicao="' + esc(c.set || '') + '" data-extras="' + esc(c.extras || '') + '" data-numero="' + esc(numeroColetor(c)) + '" data-scryfall="' + esc(c.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">' +
     (c.extras ? '<div class="extras-tag">' + esc(c.extras) + '</div>' : '') +
     '<div class="nome">' + (parseInt(c.qtd, 10) || 1) + '× ' + esc(c.nome) + '</div>' +
     '<div class="muted">' + esc((c.setCode || c.set || '').toString().toUpperCase()) + '</div>' +
@@ -3280,7 +3285,7 @@ function renderPedidoTabela() {
       }).join('');
       html += `<tr>
         <td><input class="edit-input" value="${it.qtd}" onchange="editarItemPedido(${i},'qtd',this.value)"></td>
-        <td class="card-name" data-nome="${esc(it.nome)}" data-set="${esc(it.setCode || '')}">${esc(it.nome)}</td>
+        <td class="card-name" data-nome="${esc(it.nome)}" data-set="${esc(it.setCode || '')}" data-setcode="${esc(it.setCode || '')}" data-extras="${esc(it.extras || '')}" data-numero="${esc(numeroColetor(it))}" data-scryfall="${esc(it.scryfallId || '')}">${esc(it.nome)}</td>
         <td><select onchange="trocarVersao(${i}, this.value)">${alts}</select></td>
         <td>${esc(it.pasta || '-')}</td>
         <td><input class="edit-input" value="${esc(it.lang || '')}" onchange="editarItemPedido(${i},'lang',this.value)"></td>
@@ -6079,7 +6084,7 @@ function quadroDeck() {
       const funSel = opcoesFun.replace(`value="${esc(f)}"`, `value="${esc(f)}" selected`);
       html += `<tr>
         <td><input class="deck-qtd" type="number" min="1" value="${it.qtd || 1}" onchange="mudarQtdDeck(${i}, this.value)"></td>
-        <td class="card-name" data-nome="${esc(it.nome)}" data-set="${esc(it.setCode || '')}">${esc(it.nome)}</td>
+        <td class="card-name" data-nome="${esc(it.nome)}" data-set="${esc(it.setCode || '')}" data-setcode="${esc(it.setCode || '')}" data-extras="${esc(it.extras || '')}" data-numero="${esc(numeroColetor(it))}" data-scryfall="${esc(it.scryfallId || '')}">${esc(it.nome)}</td>
         <td><select onchange="trocarVersaoDeck(${i}, this.value)">${versoes}</select></td>
         <td><select onchange="mudarFuncaoDeck(${i}, this.value)">${funSel}</select></td>
         <td>${it.pvs == null ? '—' : formatMoney(it.pvs)}</td>
@@ -6621,7 +6626,7 @@ function pintarVitrine() {
 function htmlCartaVitrine(it) {
   const preco = precoItemDeck(it);
   const q = parseInt(it.qtd, 10) || 1;
-  const attrs = ' data-modo="vitrine" data-nome="' + esc(it.nome) + '" data-setcode="' + esc(it.setCode || '') + '" data-set="' + esc(it.setCode || '') + '" data-edicao="' + esc(it.set || '') + '" data-cond="' + esc(it.cond || '') + '" data-extras="' + esc(it.extras || '') + '" data-preco="' + (preco == null ? '' : preco) + '" data-scryfall="' + esc(it.scryfallId || '') + '"';
+  const attrs = ' data-modo="vitrine" data-nome="' + esc(it.nome) + '" data-setcode="' + esc(it.setCode || '') + '" data-set="' + esc(it.setCode || '') + '" data-edicao="' + esc(it.set || '') + '" data-cond="' + esc(it.cond || '') + '" data-extras="' + esc(it.extras || '') + '" data-numero="' + esc(numeroColetor(it)) + '" data-preco="' + (preco == null ? '' : preco) + '" data-scryfall="' + esc(it.scryfallId || '') + '"';
   if (vitrineModo === 'lista') {
     return '<div class="vitrine-linha card-name"' + attrs + '><span class="esq">' + q + ' ' + esc(it.nome) + '</span><span class="preco">' + (preco == null ? '—' : formatMoney(preco)) + '</span></div>';
   }
@@ -6793,16 +6798,100 @@ function codigoScryfallDe(card) {
   return '';
 }
 
-function chavesCache(card, codigo) {
-  const nome = normNome(card.nome);
-  const chaves = [];
-  const bruto = String(card.setCode || '').trim().toLowerCase();
-  if (bruto) chaves.push(nome + '|' + bruto);
-  if (codigo) chaves.push(nome + '|' + codigo);
-  if (!bruto && !codigo) chaves.push(nome + '|');
-  return chaves;
+function marcarNumero(extras, numero) {
+  const n = String(numero || '').trim().replace(/^#/, '');
+  const texto = String(extras || '');
+  if (!n) return { extras: texto, numero: '' };
+  if (new RegExp('#' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(texto)) return { extras: texto, numero: n };
+  return { extras: (texto ? texto + ' ' : '') + '#' + n, numero: n };
 }
 
+function numeroColetor(card) {
+  if (!card) return '';
+  const direto = String(card.numero || '').trim().replace(/^#/, '');
+  if (direto) return direto.toLowerCase().replace(/^0+(?=\d)/, '');
+  const blob = String(card.extras || '') + ' ' + String(card.obs || '');
+  const m = blob.match(/(?:#|n[ºo°]\s*)(\d+[a-z]*)/i);
+  return m ? m[1].toLowerCase().replace(/^0+(?=\d)/, '') : '';
+}
+
+function tagsVariante(card) {
+  const s = normNome(String((card && card.extras) || '') + ' ' + String((card && card.obs) || ''));
+  const tags = [];
+  if (/\bshowcase\b|\bvitrine\b/.test(s)) tags.push('showcase');
+  if (/borderless|sem borda|full art|arte completa|arte cheia/.test(s)) tags.push('borderless');
+  if (/extended|estendid|arte estendida/.test(s)) tags.push('extended');
+  if (/\bretro\b|old border|moldura antiga|moldura retro/.test(s)) tags.push('retro');
+  if (/etched|gravad/.test(s)) tags.push('etched');
+  if (/textured|texturiz/.test(s)) tags.push('textured');
+  if (/serialized|serializ/.test(s)) tags.push('serialized');
+  if (/\banime\b|\bmanga\b/.test(s)) tags.push('anime');
+  if (/\bposter\b/.test(s)) tags.push('poster');
+  return tags;
+}
+
+function perfilImpressao(print) {
+  const efeitos = (print.frame_effects || []).map(x => String(x).toLowerCase());
+  const promo = (print.promo_types || []).map(x => String(x).toLowerCase());
+  const border = String(print.border_color || '').toLowerCase();
+  const finishes = (print.finishes || []).map(x => String(x).toLowerCase());
+  return {
+    showcase: efeitos.indexOf('showcase') >= 0,
+    borderless: border === 'borderless',
+    extended: efeitos.indexOf('extendedart') >= 0,
+    retro: print.frame === '1997',
+    etched: finishes.indexOf('etched') >= 0,
+    textured: promo.indexOf('textured') >= 0,
+    serialized: promo.indexOf('serialized') >= 0,
+    anime: promo.indexOf('anime') >= 0,
+    poster: promo.indexOf('poster') >= 0
+  };
+}
+
+function pontuarImpressao(print, card) {
+  let score = 0;
+  const num = numeroColetor(card);
+  const cn = String(print.collector_number || '').toLowerCase().replace(/^0+(?=\d)/, '');
+  if (num) score += (cn === num ? 300 : -120);
+  const quer = tagsVariante(card);
+  const tem = perfilImpressao(print);
+  quer.forEach(tag => { score += tem[tag] ? 70 : -35; });
+  const especial = tem.showcase || tem.borderless || tem.extended || tem.etched || tem.textured || tem.serialized || tem.anime || tem.poster || tem.retro;
+  if (!quer.length && !num && especial) score -= 30;
+  if (!quer.length && !num && !especial) score += 8;
+  return score;
+}
+
+function melhorImpressao(lista, card) {
+  let melhor = null;
+  let nota = -99999;
+  (lista || []).forEach(item => {
+    if (!item) return;
+    const n = pontuarImpressao(item, card);
+    if (n > nota) { nota = n; melhor = item; }
+  });
+  return melhor;
+}
+
+function assinaturaScan(card) {
+  const sid = idScryfallOk(card && card.scryfallId) ? String(card.scryfallId).toLowerCase() : '';
+  return '|' + sid + '|' + numeroColetor(card) + '|' + tagsVariante(card).join(',');
+}
+
+function attrsNome(c) {
+  return ' class="card-name" data-nome="' + esc(c.nome) + '" data-set="' + esc(c.setCode || '') + '" data-setcode="' + esc(c.setCode || '') + '" data-edicao="' + esc(c.set || '') + '" data-extras="' + esc(c.extras || '') + '" data-numero="' + esc(numeroColetor(c)) + '" data-scryfall="' + esc(c.scryfallId || '') + '"';
+}
+
+function chavesCache(card, codigo) {
+  const nome = normNome(card.nome);
+  const extra = assinaturaScan(card);
+  const chaves = [];
+  const bruto = String(card.setCode || '').trim().toLowerCase();
+  if (bruto) chaves.push(nome + '|' + bruto + extra);
+  if (codigo) chaves.push(nome + '|' + codigo + extra);
+  if (!bruto && !codigo) chaves.push(nome + '|' + extra);
+  return chaves;
+}
 function urlDaCartaScryfall(card) {
   const face = card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris;
   return (card.image_uris && (card.image_uris.small || card.image_uris.normal))
@@ -6823,6 +6912,7 @@ function ajustarVersao(url, versao) {
 
 function imagemScan(card, versao) {
   if (!card || !card.nome) return '';
+  if (idScryfallOk(card.scryfallId)) return urlCdnScan(card.scryfallId, versao || 'small');
   const codigo = codigoScryfallDe(card);
   const chaves = chavesCache(card, codigo);
   for (let i = 0; i < chaves.length; i++) {
@@ -6830,28 +6920,35 @@ function imagemScan(card, versao) {
     const url = cacheScan.get(chaves[i]);
     if (url) return ajustarVersao(url, versao);
   }
-  const temSet = !!(String(card.setCode || '').trim() || String(card.set || '').trim());
-  if (!temSet && idScryfallOk(card.scryfallId)) return urlCdnScan(card.scryfallId, versao || 'small');
   return '';
 }
 
-async function impressaoDoSet(nome, codigo, setNome) {
-  const nomes = [nomeParaBusca(nome)];
-  if (nomes[0].indexOf('//') >= 0) nomes.push(nomes[0].split('//')[0].trim());
-  if (codigo) {
-    for (let i = 0; i < nomes.length; i++) {
-      const exata = await scryfallJson('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(nomes[i]) + '&set=' + encodeURIComponent(codigo));
-      if (exata && exata.set === codigo) return exata;
-      const fuzzy = await scryfallJson('https://api.scryfall.com/cards/named?fuzzy=' + encodeURIComponent(nomes[i]) + '&set=' + encodeURIComponent(codigo));
-      if (fuzzy && fuzzy.set === codigo) return fuzzy;
-    }
-    const q = 'set:' + codigo + ' !"' + nomes[0].replace(/"/g, '') + '"';
-    const busca = await scryfallJson('https://api.scryfall.com/cards/search?unique=prints&q=' + encodeURIComponent(q));
-    if (busca && busca.data && busca.data[0] && busca.data[0].set === codigo) return busca.data[0];
+async function impressoesDoNome(nome, codigo) {
+  if (!codigo) return [];
+  const q = 'set:' + codigo + ' !"' + nomeParaBusca(nome).replace(/"/g, '') + '"';
+  let url = 'https://api.scryfall.com/cards/search?unique=prints&q=' + encodeURIComponent(q);
+  const lista = [];
+  for (let pag = 0; url && pag < 3; pag++) {
+    const data = await scryfallJson(url);
+    if (!data || !data.data) break;
+    lista.push.apply(lista, data.data);
+    url = data.has_more ? data.next_page : '';
   }
+  return lista;
+}
+
+function aplicarImpressao(pedido, print, codigo) {
+  if (!pedido || !print) return;
+  if (idScryfallOk(print.id)) pedido.scryfallId = print.id;
+  guardarUrl(pedido, urlDaCartaScryfall(print), codigo || print.set || '');
+}
+
+async function impressaoDoSet(nome, codigo, setNome, card) {
+  const lista = await impressoesDoNome(nome, codigo);
+  if (lista.length) return (card ? melhorImpressao(lista, card) : lista[0]) || lista[0];
   const edicao = nomeEdicaoLimpo(setNome);
   if (edicao && edicao.length > 6) {
-    const q = '!"' + nomes[0].replace(/"/g, '') + '" set:"' + edicao.replace(/"/g, '') + '"';
+    const q = '!"' + nomeParaBusca(nome).replace(/"/g, '') + '" set:"' + edicao.replace(/"/g, '') + '"';
     const busca = await scryfallJson('https://api.scryfall.com/cards/search?unique=prints&q=' + encodeURIComponent(q));
     if (busca && busca.data && busca.data[0]) return busca.data[0];
   }
@@ -6871,6 +6968,10 @@ async function resolverScans(cartas) {
   const visto = new Set();
   (cartas || []).forEach(c => {
     if (!c || !c.nome) return;
+    if (idScryfallOk(c.scryfallId)) {
+      guardarUrl(c, urlCdnScan(c.scryfallId, 'small'), codigoScryfallDe(c));
+      return;
+    }
     const codigo = codigoScryfallDe(c);
     const chaves = chavesCache(c, codigo);
     if (chaves.some(k => cacheScan.has(k))) return;
@@ -6878,22 +6979,46 @@ async function resolverScans(cartas) {
     visto.add(chaves[0]);
     faltam.push(c);
   });
-  for (let i = 0; i < faltam.length; i += 75) {
-    const fatia = faltam.slice(i, i + 75);
+  for (let i = 0; i < faltam.length; i += 40) {
+    const fatia = faltam.slice(i, i + 40);
     const comSet = fatia.filter(c => codigoScryfallDe(c));
+    const porNumero = comSet.filter(c => numeroColetor(c));
+    const porTratamento = comSet.filter(c => !numeroColetor(c) && tagsVariante(c).length);
+    const simples = comSet.filter(c => !numeroColetor(c) && !tagsVariante(c).length);
     const semSet = fatia.filter(c => !codigoScryfallDe(c) && !String(c.set || '').trim() && !String(c.setCode || '').trim());
-    if (comSet.length) {
+    if (porNumero.length) {
       const data = await scryfallJson('https://api.scryfall.com/cards/collection', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          identifiers: comSet.map(c => ({ name: nomeParaBusca(c.nome), set: codigoScryfallDe(c) }))
-        })
+        body: JSON.stringify({ identifiers: porNumero.map(c => ({ set: codigoScryfallDe(c), collector_number: numeroColetor(c) })) })
       });
       (data && data.data || []).forEach(card => {
-        const pedido = comSet.find(c => mesmoNome(c.nome, card.name) && codigoScryfallDe(c) === card.set);
-        if (!pedido) return;
-        guardarUrl(pedido, urlDaCartaScryfall(card), card.set);
+        const pedido = porNumero.find(c => codigoScryfallDe(c) === card.set && numeroColetor(c) === String(card.collector_number || '').toLowerCase().replace(/^0+(?=\d)/, ''));
+        if (pedido) aplicarImpressao(pedido, card, card.set);
+      });
+    }
+    if (porTratamento.length) {
+      const grupos = new Map();
+      porTratamento.forEach(c => {
+        const chave = codigoScryfallDe(c) + '|' + normNome(c.nome);
+        if (!grupos.has(chave)) grupos.set(chave, []);
+        grupos.get(chave).push(c);
+      });
+      for (const grupo of grupos.values()) {
+        const lista = await impressoesDoNome(grupo[0].nome, codigoScryfallDe(grupo[0]));
+        grupo.forEach(c => aplicarImpressao(c, melhorImpressao(lista, c), codigoScryfallDe(c)));
+        await esperar(70);
+      }
+    }
+    if (simples.length) {
+      const data = await scryfallJson('https://api.scryfall.com/cards/collection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifiers: simples.map(c => ({ name: nomeParaBusca(c.nome), set: codigoScryfallDe(c) })) })
+      });
+      (data && data.data || []).forEach(card => {
+        const pedido = simples.find(c => mesmoNome(c.nome, card.name) && codigoScryfallDe(c) === card.set);
+        if (pedido) guardarUrl(pedido, urlDaCartaScryfall(card), card.set);
       });
     }
     if (semSet.length) {
@@ -6910,17 +7035,18 @@ async function resolverScans(cartas) {
     for (let j = 0; j < fatia.length; j++) {
       const c = fatia[j];
       const codigo = codigoScryfallDe(c);
-      if (chavesCache(c, codigo).some(k => cacheScan.has(k))) continue;
+      if (idScryfallOk(c.scryfallId)) continue;
+      if (chavesCache(c, codigo).some(k => cacheScan.has(k) && cacheScan.get(k))) continue;
       if (!codigo && !String(c.set || '').trim()) {
         chavesCache(c, codigo).forEach(k => { if (!cacheScan.has(k)) cacheScan.set(k, ''); });
         continue;
       }
-      const achou = await impressaoDoSet(c.nome, codigo, c.set || c.setCode);
-      guardarUrl(c, achou ? urlDaCartaScryfall(achou) : '', codigo || (achou && achou.set) || '');
-      if (!achou) chavesCache(c, codigo).forEach(k => { if (!cacheScan.has(k)) cacheScan.set(k, ''); });
+      const achou = await impressaoDoSet(c.nome, codigo, c.set || c.setCode, c);
+      if (achou) aplicarImpressao(c, achou, codigo || achou.set || '');
+      else chavesCache(c, codigo).forEach(k => { if (!cacheScan.has(k)) cacheScan.set(k, ''); });
       await esperar(60);
     }
-    if (i + 75 < faltam.length) await esperar(80);
+    if (i + 40 < faltam.length) await esperar(80);
   }
 }
 
@@ -6931,6 +7057,8 @@ function preencherScans(raiz) {
       nome: img.dataset.nome,
       setCode: img.dataset.setcode || '',
       set: img.dataset.edicao || '',
+      extras: img.dataset.extras || '',
+      numero: img.dataset.numero || '',
       scryfallId: img.dataset.scryfall || ''
     }, 'small');
     if (url) img.src = url;
@@ -7220,10 +7348,24 @@ document.addEventListener('mouseover', async function(e) {
   let card = null;
   if (td.dataset.modo === 'vitrine') {
     const preco = td.dataset.preco === '' ? null : Number(td.dataset.preco);
-    card = { vitrine: true, nome, set: td.dataset.edicao || '', setCode, cond: td.dataset.cond || '', extras: td.dataset.extras || '', pvs: Number.isNaN(preco) ? null : preco, scryfallId: td.dataset.scryfall || '' };
+    card = { vitrine: true, nome, set: td.dataset.edicao || '', setCode, cond: td.dataset.cond || '', extras: td.dataset.extras || '', numero: td.dataset.numero || '', pvs: Number.isNaN(preco) ? null : preco, scryfallId: td.dataset.scryfall || '' };
   } else {
-    card = estoque.find(c => c.nome === nome && (!setCode || c.setCode === setCode)) || estoque.find(c => c.nome === nome);
+    const extras = td.dataset.extras || '';
+    const numero = td.dataset.numero || '';
+    const sid = td.dataset.scryfall || '';
+    const lista = estoque.filter(c => c.nome === nome && (!setCode || String(c.setCode || '') === String(setCode)));
+    card = (sid && lista.find(c => c.scryfallId === sid))
+      || (extras && lista.find(c => String(c.extras || '') === extras))
+      || (numero && lista.find(c => numeroColetor(c) === String(numero).toLowerCase()))
+      || lista[0]
+      || estoque.find(c => c.nome === nome);
     if (!card) return;
+    card = Object.assign({}, card, {
+      extras: extras || card.extras || '',
+      numero: numero || card.numero || '',
+      scryfallId: sid || card.scryfallId || '',
+      setCode: setCode || card.setCode || ''
+    });
   }
 
   clearTimeout(popupTimeout);
