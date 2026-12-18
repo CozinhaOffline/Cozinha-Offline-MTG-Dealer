@@ -4,6 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cozinha Offline Store</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Cozinha Offline Store">
+<meta property="og:title" content="Cozinha Offline Store">
+<meta property="og:description" content="Deck à venda na Cozinha Offline Store">
+<meta property="og:image" content="">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cozinha Offline Store">
+<meta name="twitter:description" content="Deck à venda na Cozinha Offline Store">
+<meta name="twitter:image" content="">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -111,6 +120,9 @@
   .vitrine-linha { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; padding:0.32rem 0.15rem; border-bottom:1px solid var(--borda); cursor:pointer; }
   .vitrine-linha .esq { text-align:left; }
   .vitrine-linha .preco { margin-left:auto; text-align:right; white-space:nowrap; color:var(--dourado); font-weight:700; }
+  .deck-capa { position:relative; min-height:260px; border-radius:14px; overflow:hidden; margin-bottom:1rem; border:1px solid var(--borda); background:#1b2330; }
+  .deck-capa img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 18%; }
+  .deck-capa-texto { position:relative; z-index:1; min-height:260px; display:flex; flex-direction:column; justify-content:flex-end; padding:1.3rem 1.4rem; background:linear-gradient(90deg, rgba(12,16,22,0.94) 0%, rgba(12,16,22,0.72) 42%, rgba(12,16,22,0.18) 100%); }
   .pasta-dots {
     position: absolute; top: 6px; right: 6px; border: none; background: rgba(18,22,28,0.85); color: var(--texto);
     border-radius: 6px; cursor: pointer; font-size: 1.2rem; line-height: 1; padding: 0.15rem 0.35rem;
@@ -127,7 +139,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 09/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 11/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -435,6 +447,7 @@
       <label style="display:flex;gap:0.45rem;align-items:center;margin:0.4rem 0 0.35rem;"><input type="checkbox" id="dbPriorizar" checked> Priorizar cartas que já estão no estoque</label>
       <label style="display:flex;gap:0.45rem;align-items:center;margin:0.2rem 0;"><input type="checkbox" id="dbSemClasseA"> Excluir Classe A (cartas-chave continuam na lista)</label>
       <label style="display:flex;gap:0.45rem;align-items:center;margin:0.2rem 0 0.6rem;"><input type="checkbox" id="dbSemReservadas"> Excluir cartas reservadas (OBS com RESERVADO). Outra versão sem a tag pode entrar.</label>
+      <label style="display:flex;gap:0.45rem;align-items:center;margin:0.2rem 0 0.6rem;"><input type="checkbox" id="dbSemGhost"> Excluir cartas Ghost (OBS com GHOST). Outra versão sem a tag pode entrar.</label>
       <label>Priorizar classes de liquidez</label>
       <input type="text" id="dbClasseInput" list="listaClassesLiq" placeholder="Digite A, B, C ou D e pressione Enter" onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarClasseDeck();}" onchange="adicionarClasseDeck()">
       <datalist id="listaClassesLiq"><option value="A"></option><option value="B"></option><option value="C"></option><option value="D"></option></datalist>
@@ -4815,11 +4828,15 @@ let sugestoesDeck = [];
 const BASICOS_COR = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
 const NOMES_BASICOS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest']);
 
-let deckOpcoes = { excluirClasseA: false, excluirReservadas: false, classes: [] };
+let deckOpcoes = { excluirClasseA: false, excluirReservadas: false, excluirGhost: false, classes: [] };
 let classesDeckEscolhidas = [];
 
 function cartaReservada(c) {
   return /reservad/i.test(String(c && c.obs || ''));
+}
+
+function cartaGhost(c) {
+  return /\bghost\b/i.test(String(c && c.obs || ''));
 }
 
 function rankClasseDeck(liq) {
@@ -4832,6 +4849,7 @@ function rankClasseDeck(liq) {
 function infoEstoqueDeck(nome) {
   let cs = buscarNoEstoque(nome);
   if (deckOpcoes.excluirReservadas) cs = cs.filter(c => !cartaReservada(c));
+  if (deckOpcoes.excluirGhost) cs = cs.filter(c => !cartaGhost(c));
   if (!cs.length) return null;
   cs.sort((a, b) => {
     const ra = rankClasseDeck(a.liquidez);
@@ -5649,6 +5667,7 @@ async function montarDeck(soEstoque) {
   deckOpcoes = {
     excluirClasseA: document.getElementById('dbSemClasseA').checked,
     excluirReservadas: document.getElementById('dbSemReservadas').checked,
+    excluirGhost: document.getElementById('dbSemGhost').checked,
     classes: classesDeckEscolhidas.slice()
   };
   const status = document.getElementById('dbStatus');
@@ -5832,6 +5851,7 @@ async function completarDeck() {
     (estoque || []).forEach(c => {
       if (!(parseFloat(c.qtd) > 0) || !c.nome) return;
       if (deckOpcoes.excluirReservadas && cartaReservada(c)) return;
+      if (deckOpcoes.excluirGhost && cartaGhost(c)) return;
       if (deckOpcoes.excluirClasseA && ehClasseA(c.nome)) return;
       const k = normNome(c.nome);
       const pvs = parseFloat(c.pvs) || 0;
@@ -6098,8 +6118,9 @@ function quadroDeck() {
 
 function rotuloCopia(c) {
   const res = cartaReservada(c) ? ' · RESERVADO' : '';
+  const ghost = cartaGhost(c) ? ' · GHOST' : '';
   const sigla = (c.setCode || c.set || '-').toString().toUpperCase();
-  return `${sigla} · ${c.cond || '-'} · ${c.lang || '-'} · ${c.pasta || 'Geral'} · ${formatMoney(c.pvs)} · ${c.liquidez || '-'}${c.extras ? ' · ' + c.extras : ''}${res}`;
+  return `${sigla} · ${c.cond || '-'} · ${c.lang || '-'} · ${c.pasta || 'Geral'} · ${formatMoney(c.pvs)} · ${c.liquidez || '-'}${c.extras ? ' · ' + c.extras : ''}${res}${ghost}`;
 }
 
 function mudarQtdDeck(i, valor) {
@@ -6574,17 +6595,77 @@ function definirModoVitrine(modo) {
   try { localStorage.setItem('vitrineModo', vitrineModo); } catch (e) {}
   const box = document.getElementById('paginaPublica');
   if (box && box.style.display === 'block' && vitrineDeckAberto) {
-    box.innerHTML = '<p class="muted" style="margin-top:0;">Cozinha Offline Store</p>' + htmlDeckVitrine(vitrineDeckAberto, true);
+    box.innerHTML = htmlCapaPublica(vitrineDeckAberto) + htmlDeckVitrine(vitrineDeckAberto, true);
     marcarBotoesVitrine();
     carregarScans(vitrineDeckAberto.itens, box);
+    aplicarCapaPublica(vitrineDeckAberto);
     return;
   }
   pintarVitrine();
 }
 
 function comandanteDoDeck(deck) {
-  const itens = deck.itens || [];
-  return itens.find(it => (it.funcao || it.categoria) === 'Comandante') || null;
+  const lista = comandantesDoDeck(deck);
+  return lista[0] || null;
+}
+
+function comandantesDoDeck(deck) {
+  return (deck && deck.itens || []).filter(it => (it.funcao || it.categoria) === 'Comandante');
+}
+
+function definirMeta(attr, nome, valor) {
+  let el = document.querySelector('meta[' + attr + '="' + nome + '"]');
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, nome);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', valor || '');
+}
+
+function definirPreviaLink(deck, imagem) {
+  const nome = (deck && (deck.nome || (deck.meta && deck.meta.nome))) || 'Deck';
+  const cmds = comandantesDoDeck(deck).map(c => c.nome).filter(Boolean);
+  const desc = (cmds.length ? cmds.join(' / ') + ' · ' : '') + 'Deck à venda na Cozinha Offline Store';
+  document.title = nome + ' · Cozinha Offline Store';
+  definirMeta('property', 'og:title', nome);
+  definirMeta('property', 'og:description', desc);
+  definirMeta('property', 'og:url', location.href);
+  definirMeta('name', 'description', desc);
+  definirMeta('name', 'twitter:title', nome);
+  definirMeta('name', 'twitter:description', desc);
+  if (imagem) {
+    definirMeta('property', 'og:image', imagem);
+    definirMeta('name', 'twitter:image', imagem);
+  }
+}
+
+function htmlCapaPublica(deck) {
+  const cmds = comandantesDoDeck(deck);
+  const nome = esc(deck.nome || (deck.meta && deck.meta.nome) || 'Deck');
+  const total = formatMoney(deck.total != null ? deck.total : totalDeck(deck));
+  const nomes = cmds.map(c => esc(c.nome)).join(' · ') || 'Comandante';
+  const arte = cmds.length ? (imagemScan(cmds[0], 'art_crop') || imagemScan(cmds[0], 'normal')) : '';
+  return '<div class="deck-capa">' +
+    (arte ? '<img id="capaComandante" alt="" src="' + arte + '">' : '<img id="capaComandante" alt="" style="display:none;">') +
+    '<div class="deck-capa-texto"><div class="muted">Cozinha Offline Store</div>' +
+    '<h1 style="margin:0.2rem 0 0.15rem;color:#f0e6c8;font-size:1.8rem;">' + nome + '</h1>' +
+    '<div>' + nomes + '</div>' +
+    '<div class="vitrine-total" style="margin-top:0.4rem;">' + total + '</div></div></div>';
+}
+
+async function aplicarCapaPublica(deck) {
+  const cmds = comandantesDoDeck(deck);
+  if (cmds.length) {
+    try { await resolverScans(cmds); } catch (e) {}
+  }
+  const img = document.getElementById('capaComandante');
+  const url = cmds.length ? (imagemScan(cmds[0], 'art_crop') || imagemScan(cmds[0], 'normal')) : '';
+  if (img && url) {
+    img.src = url;
+    img.style.display = '';
+  }
+  definirPreviaLink(deck, url);
 }
 
 function htmlPastaVitrine(deck) {
@@ -6695,8 +6776,9 @@ async function abrirDeckPublico(id) {
     const deck = await r.json();
     if (!r.ok) { box.innerHTML = '<h2>Deck indisponível</h2><p>Este link não está mais na vitrine.</p>'; return; }
     vitrineDeckAberto = deck;
-    box.innerHTML = '<p class="muted" style="margin-top:0;">Cozinha Offline Store</p>' + htmlDeckVitrine(deck, true);
+    box.innerHTML = htmlCapaPublica(deck) + htmlDeckVitrine(deck, true);
     carregarScans(deck.itens, box);
+    aplicarCapaPublica(deck);
   } catch (e) {
     box.innerHTML = '<p>Não consegui abrir este deck.</p>';
   }
