@@ -65,6 +65,10 @@
   .badge.C { background: #ea580c; }
   .badge.D { background: #6b7280; }
   .alert { padding: 0.8rem 1rem; border-radius: 6px; margin: 1rem 0; background: #1a2836; border-left: 4px solid var(--azul); color: var(--texto); }
+  button.th-sort { background: transparent; border: none; color: var(--azul-claro); font-weight: 700; padding: 0; margin: 0; cursor: pointer; text-align: left; }
+  button.th-sort:hover { color: #fff; }
+  .tile-acoes { position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; gap: 0.25rem; align-items: center; }
+  .tile-acoes .tile-x { margin: 0; padding: 0.05rem 0.4rem; background: #c41e3a; color: #fff; border-radius: 4px; }
   .filters { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: end; margin-bottom: 1rem; }
   .filters > div { flex: 1; min-width: 140px; }
   .filters input, .filters select { margin: 0; }
@@ -139,7 +143,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 11/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 12/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -189,6 +193,51 @@
         <strong>Manabox:</strong> Collection → menu → Export → CSV.<br>
         <strong>Ligamagic:</strong> Exporte a coleção no formato “Padrão LigaMagic CSV [Modelo para Coleções]”.
       </div>
+    </div>
+
+    <div class="card" id="cardPastas">
+      <h2>Pastas</h2>
+      <div class="filters so-admin">
+        <div><label>Nova pasta</label><input type="text" id="novaPasta" placeholder="Nome da pasta"></div>
+        <div style="align-self:end;"><button class="primary small" onclick="criarPasta()">Criar pasta</button></div>
+      </div>
+      <div class="filters so-admin" style="margin-top:0.6rem;">
+        <div><label>Calcular custo por</label>
+          <select id="custoAlvoTipo" onchange="alternarAlvoCusto()">
+            <option value="pasta">Pasta</option>
+            <option value="codigo">Código</option>
+          </select>
+        </div>
+        <div id="custoBoxPasta"><label>Pasta</label><select id="custoAlvoPasta"></select></div>
+        <div id="custoBoxCodigo" style="display:none;"><label>Código</label><input type="text" id="custoAlvoCodigo" placeholder="Código"></div>
+        <div><label>Valor pago (R$)</label><input type="text" id="custoPagoDash" placeholder="0,00"></div>
+        <div style="align-self:end;"><button class="primary small" onclick="calcularCustoDashboard()">Aplicar custo</button></div>
+      </div>
+      <div class="filters" style="margin-top:0.8rem;">
+        <div><label>Buscar pasta</label><input type="text" id="fPastaNome" placeholder="Nome da pasta" oninput="renderPastas()"></div>
+        <div><label>Mostrar</label>
+          <select id="fPastaTipo" onchange="renderPastas()">
+            <option value="">Todas</option>
+            <option value="com">Com cartas</option>
+            <option value="vazias">Vazias</option>
+          </select>
+        </div>
+        <div><label>Ordenar</label>
+          <select id="fPastaOrdem" onchange="renderPastas()">
+            <option value="nome">Alfabética</option>
+            <option value="editado">Data de edição</option>
+            <option value="criado">Data de criação</option>
+          </select>
+        </div>
+        <div><label>Sentido</label>
+          <select id="fPastaDir" onchange="renderPastas()">
+            <option value="asc">Crescente</option>
+            <option value="desc">Decrescente</option>
+          </select>
+        </div>
+        <div style="align-self:end;"><button class="secondary small" type="button" onclick="limparFiltrosPastas()">Limpar filtros</button></div>
+      </div>
+      <div id="listaPastas" style="margin-top:0.4rem;display:flex;flex-wrap:wrap;"></div>
     </div>
 
     <div class="card">
@@ -265,11 +314,12 @@
             <option value="lang-az">Idioma A → Z</option>
           </select>
         </div>
-        <div style="align-self:end;"><button class="secondary small" onclick="aplicarFiltros()">Aplicar ordenação</button></div>
+        <div style="align-self:end;"><button class="secondary small" type="button" onclick="aplicarOrdenacaoSelect()">Aplicar ordenação</button></div>
       </div>
       <div class="filters so-admin" style="margin-top:0.6rem;">
         <div><label>Transferir selecionados para</label>
-          <select id="transferPasta"><option value="">Escolha a pasta...</option></select>
+          <input type="text" id="transferPasta" list="listaPastasTransfer" placeholder="Digite o nome da pasta" autocomplete="off">
+          <datalist id="listaPastasTransfer"></datalist>
         </div>
         <div style="align-self:end;"><button class="primary small" onclick="transferirSelecionados()">Transferir</button></div>
       </div>
@@ -299,27 +349,6 @@
       <button class="primary small" onclick="adicionarManual()">Adicionar ao estoque</button>
     </div>
 
-    <div class="card" id="cardPastas">
-      <h2>Pastas</h2>
-      <div class="filters so-admin">
-        <div><label>Nova pasta</label><input type="text" id="novaPasta" placeholder="Nome da pasta"></div>
-        <div style="align-self:end;"><button class="primary small" onclick="criarPasta()">Criar pasta</button></div>
-      </div>
-      <div class="filters so-admin" style="margin-top:0.6rem;">
-        <div><label>Calcular custo por</label>
-          <select id="custoAlvoTipo" onchange="alternarAlvoCusto()">
-            <option value="pasta">Pasta</option>
-            <option value="codigo">Código</option>
-          </select>
-        </div>
-        <div id="custoBoxPasta"><label>Pasta</label><select id="custoAlvoPasta"></select></div>
-        <div id="custoBoxCodigo" style="display:none;"><label>Código</label><input type="text" id="custoAlvoCodigo" placeholder="Código"></div>
-        <div><label>Valor pago (R$)</label><input type="text" id="custoPagoDash" placeholder="0,00"></div>
-        <div style="align-self:end;"><button class="primary small" onclick="calcularCustoDashboard()">Aplicar custo</button></div>
-      </div>
-      <div id="listaPastas" style="margin-top:0.8rem;display:flex;flex-wrap:wrap;"></div>
-    </div>
-
     <div class="card">
       <h2>Estoque atual</h2>
       <div style="margin-bottom:0.8rem;">
@@ -327,6 +356,43 @@
         <button class="secondary small" id="btnViewDetail" onclick="setViewMode('detail')">Visão Detalhada</button>
         <button class="secondary small" id="btnViewGrid" onclick="setViewMode('grid')">Visão em Grade</button>
         <button class="secondary small" id="btnViewSocio" style="display:none;" onclick="setViewMode('socio')">Visão Sócio</button>
+      </div>
+      <div id="gradeFerramentas" class="filters" style="display:none;">
+        <div><label>Nome EN</label><input type="text" data-grid-k="nome" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Nome PT</label><input type="text" data-grid-k="nomePt" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Edição</label><input type="text" data-grid-k="set" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Sigla</label><input type="text" data-grid-k="setCode" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Idioma</label><input type="text" data-grid-k="lang" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Estado</label><input type="text" data-grid-k="cond" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Extras</label><input type="text" data-grid-k="extras" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Código</label><input type="text" data-grid-k="codigo" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Pasta</label><input type="text" data-grid-k="pasta" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div><label>Liquidez</label><input type="text" data-grid-k="liquidez" placeholder="Filtrar" oninput="filtroGrade(this)"></div>
+        <div style="align-self:end;"><label style="display:flex;gap:0.35rem;align-items:center;"><input type="checkbox" id="selectAllGrid" onchange="toggleSelectAll(this)"> Selecionar página</label></div>
+      </div>
+      <div class="filters" style="margin-bottom:0.6rem;">
+        <div><label>Ordenar a lista</label>
+          <select id="ordemBarra" onchange="ordenarPelaBarra()">
+            <option value="nome">Nome EN</option>
+            <option value="nomePt">Nome PT</option>
+            <option value="set">Edição</option>
+            <option value="setCode">Sigla</option>
+            <option value="qtd">Quantidade</option>
+            <option value="ml">LLP</option>
+            <option value="custo">Custo</option>
+            <option value="pvs">PVS</option>
+            <option value="data">Data</option>
+            <option value="cond">Estado</option>
+            <option value="lang">Idioma</option>
+            <option value="liquidez">Liquidez</option>
+            <option value="codigo">Código</option>
+            <option value="extras">Extras</option>
+            <option value="pasta">Pasta</option>
+            <option value="cor">Cor</option>
+          </select>
+        </div>
+        <div style="align-self:end;"><button class="secondary small" type="button" id="btnOrdemDir" onclick="inverterOrdem()">A → Z</button></div>
+        <div style="align-self:end;"><button class="secondary small" type="button" onclick="limparFiltros()">Limpar filtros</button></div>
       </div>
       <div id="estoqueStats" class="stats"></div>
       <div id="estoquePager" style="display:flex;gap:0.6rem;align-items:center;margin:0.3rem 0;"></div>
@@ -1916,7 +1982,8 @@ function criarPasta() {
   if (!nome) return;
   if (pastas.includes(nome)) { alert('Pasta já existe.'); return; }
   pastas.push(nome);
-  if (!pastasMeta[nome]) pastasMeta[nome] = {};
+  const agora = new Date().toISOString();
+  pastasMeta[nome] = Object.assign({}, pastasMeta[nome] || {}, { criado: (pastasMeta[nome] && pastasMeta[nome].criado) || agora, editado: agora });
   document.getElementById('novaPasta').value = '';
   salvarPastasMeta();
   salvarListaPastas();
@@ -1947,7 +2014,7 @@ function excluirPasta(i) {
 function excluirSelecionados() {
   const marcados = [...document.querySelectorAll('.row-check:checked')].map(cb => filtered[+cb.dataset.i]).filter(Boolean);
   if (!marcados.length) {
-    alert('Marque pelo menos um item. As caixinhas aparecem na Visão Detalhada.');
+    alert('Marque pelo menos um item.');
     return;
   }
   const amostra = marcados.slice(0, 5).map(c => c.nome).join(', ');
@@ -1978,6 +2045,156 @@ function cartasDoPainel() {
   return estoque;
 }
 
+function dataCurta(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function dataPastaHtml(nome) {
+  const m = pastasMeta[nome] || {};
+  const c = dataCurta(m.criado);
+  const e = dataCurta(m.editado);
+  if (!c && !e) return '';
+  return '<div class="muted" style="font-size:0.75rem;">' + (c ? 'Criada ' + c : '') + (c && e ? ' · ' : '') + (e ? 'Editada ' + e : '') + '</div>';
+}
+
+function tempoPasta(nome, campo) {
+  const t = pastasMeta[nome] && pastasMeta[nome][campo];
+  const n = t ? Date.parse(t) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+function pastasFiltradas(nomes, totais) {
+  const q = (document.getElementById('fPastaNome')?.value || '').trim().toLowerCase();
+  const tipo = document.getElementById('fPastaTipo')?.value || '';
+  const ordem = document.getElementById('fPastaOrdem')?.value || 'nome';
+  const dir = document.getElementById('fPastaDir')?.value === 'desc' ? -1 : 1;
+  const lista = nomes.filter(nome => {
+    if (q && nome.toLowerCase().indexOf(q) < 0) return false;
+    const n = (totais.get(nome) || {}).qtd || 0;
+    if (tipo === 'com' && n <= 0) return false;
+    if (tipo === 'vazias' && n > 0) return false;
+    return true;
+  });
+  lista.sort((a, b) => {
+    if (ordem === 'nome') return ORDEM_PT.compare(a, b) * dir;
+    const campo = ordem === 'criado' ? 'criado' : 'editado';
+    const ta = tempoPasta(a, campo);
+    const tb = tempoPasta(b, campo);
+    if (ta == null && tb == null) return ORDEM_PT.compare(a, b);
+    if (ta == null) return 1;
+    if (tb == null) return -1;
+    return (ta - tb) * dir;
+  });
+  return lista;
+}
+
+function limparFiltrosPastas() {
+  const nome = document.getElementById('fPastaNome');
+  const tipo = document.getElementById('fPastaTipo');
+  const ordem = document.getElementById('fPastaOrdem');
+  const dir = document.getElementById('fPastaDir');
+  if (nome) nome.value = '';
+  if (tipo) tipo.value = '';
+  if (ordem) ordem.value = 'nome';
+  if (dir) dir.value = 'asc';
+  renderPastas();
+}
+
+const CAMPOS_NUM = new Set(['qtd', 'ml', 'custo', 'pvs', 'desconto']);
+let sortKey = 'nome';
+let sortDir = 'asc';
+const SELECT_PARA_ORDEM = {
+  'nome-az': ['nome', 'asc'], 'nome-za': ['nome', 'desc'],
+  'nomept-az': ['nomePt', 'asc'], 'nomept-za': ['nomePt', 'desc'],
+  'set-az': ['set', 'asc'], 'set-za': ['set', 'desc'],
+  'qtd-asc': ['qtd', 'asc'], 'qtd-desc': ['qtd', 'desc'],
+  'ml-asc': ['ml', 'asc'], 'ml-desc': ['ml', 'desc'],
+  'custo-asc': ['custo', 'asc'], 'custo-desc': ['custo', 'desc'],
+  'pvs-asc': ['pvs', 'asc'], 'pvs-desc': ['pvs', 'desc'],
+  'data-asc': ['data', 'asc'], 'data-desc': ['data', 'desc'],
+  'cor-az': ['cor', 'asc'], 'estado-az': ['cond', 'asc'],
+  'liq-az': ['liquidez', 'asc'], 'lang-az': ['lang', 'asc']
+};
+
+function ordenarLista(lista) {
+  const num = CAMPOS_NUM.has(sortKey);
+  const dir = sortDir === 'desc' ? -1 : 1;
+  lista.sort((a, b) => {
+    let r = num
+      ? ((parseFloat(a[sortKey]) || 0) - (parseFloat(b[sortKey]) || 0))
+      : ORDEM_PT.compare(String(a[sortKey] ?? ''), String(b[sortKey] ?? ''));
+    if (!r) r = ORDEM_PT.compare(a.nome || '', b.nome || '');
+    return r * dir;
+  });
+}
+
+function sincronizarControlesOrdem() {
+  const barra = document.getElementById('ordemBarra');
+  if (barra && [...barra.options].some(o => o.value === sortKey)) barra.value = sortKey;
+  const btn = document.getElementById('btnOrdemDir');
+  if (btn) {
+    btn.textContent = CAMPOS_NUM.has(sortKey)
+      ? (sortDir === 'desc' ? 'Maior → menor' : 'Menor → maior')
+      : (sortDir === 'desc' ? 'Z → A' : 'A → Z');
+  }
+  const sel = document.getElementById('fSort');
+  if (sel) {
+    const achou = Object.keys(SELECT_PARA_ORDEM).find(k => SELECT_PARA_ORDEM[k][0] === sortKey && SELECT_PARA_ORDEM[k][1] === sortDir);
+    if (achou) sel.value = achou;
+  }
+}
+
+function ordenarColuna(key) {
+  if (sortKey === key) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else {
+    sortKey = key;
+    sortDir = CAMPOS_NUM.has(key) ? 'desc' : 'asc';
+  }
+  sincronizarControlesOrdem();
+  aplicarFiltros();
+}
+
+function inverterOrdem() {
+  sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  sincronizarControlesOrdem();
+  aplicarFiltros();
+}
+
+function ordenarPelaBarra() {
+  const sel = document.getElementById('ordemBarra');
+  if (!sel || !sel.value) return;
+  if (sortKey !== sel.value) {
+    sortKey = sel.value;
+    sortDir = CAMPOS_NUM.has(sortKey) ? 'desc' : 'asc';
+  }
+  sincronizarControlesOrdem();
+  aplicarFiltros();
+}
+
+function aplicarOrdenacaoSelect() {
+  const v = document.getElementById('fSort')?.value;
+  const par = SELECT_PARA_ORDEM[v];
+  if (par) { sortKey = par[0]; sortDir = par[1]; }
+  sincronizarControlesOrdem();
+  aplicarFiltros();
+}
+
+function filtroGrade(inp) {
+  const k = inp.dataset.gridK;
+  colFilterVals[k] = inp.value.toLowerCase();
+  aplicarFiltrosDebounced();
+}
+
+function sincronizarFiltrosGrade() {
+  document.querySelectorAll('[data-grid-k]').forEach(inp => {
+    if (document.activeElement === inp) return;
+    inp.value = colFilterVals[inp.dataset.gridK] || '';
+  });
+}
+
 function renderPastas() {
   const el = document.getElementById('listaPastas');
   if (!el) return;
@@ -2000,7 +2217,8 @@ function renderPastas() {
     selCusto.innerHTML = nomes.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
     if (atual) selCusto.value = atual;
   }
-  el.innerHTML = nomes.map((p) => {
+  const visiveis = pastasFiltradas(nomes, totais);
+  el.innerHTML = visiveis.map((p) => {
     const i = pastas.indexOf(p);
     const st = totais.get(p) || { qtd: 0, llp: 0, pvs: 0, custo: 0 };
     const active = window.pastaAtiva === p ? 'border:2px solid var(--vermelho);' : 'border:1px solid var(--borda);';
@@ -2015,10 +2233,11 @@ function renderPastas() {
       <div class="muted">LLP ${formatMoney(st.llp)}</div>
       <div class="muted">Custo ${formatMoney(st.custo)}</div>
       <div class="muted">PVS ${formatMoney(st.pvs)}</div>
+      ${dataPastaHtml(p)}
     </div>`;
   }).join('');
-  const sel = document.getElementById('transferPasta');
-  if (sel) sel.innerHTML = '<option value="">Escolha a pasta...</option>' + pastas.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  const lista = document.getElementById('listaPastasTransfer');
+  if (lista) lista.innerHTML = pastas.map(p => `<option value="${esc(p)}"></option>`).join('');
 }
 
 function esc(s) {
@@ -2179,8 +2398,9 @@ function baixarCsvCartas(cartas, formato, nomeBase) {
 }
 
 function transferirSelecionados() {
-  const destino = document.getElementById('transferPasta').value;
-  if (!destino) { alert('Escolha a pasta de destino.'); return; }
+  const bruto = (document.getElementById('transferPasta').value || '').trim();
+  const destino = pastas.find(p => p.toLowerCase() === bruto.toLowerCase());
+  if (!destino) { alert('Digite o nome de uma pasta que já existe e escolha uma das sugestões.'); return; }
   let count = 0;
   document.querySelectorAll('.row-check:checked').forEach(cb => {
     const i = +cb.dataset.i;
@@ -2192,6 +2412,10 @@ function transferirSelecionados() {
     }
   });
   if (count === 0) { alert('Marque pelo menos um item.'); return; }
+  if (!pastasMeta[destino]) pastasMeta[destino] = {};
+  pastasMeta[destino].editado = new Date().toISOString();
+  if (!pastasMeta[destino].criado) pastasMeta[destino].criado = pastasMeta[destino].editado;
+  salvarPastasMeta();
   renderPastas();
   renderEstoque();
   salvarEstoqueServidor();
@@ -2328,6 +2552,8 @@ function editarPasta(i) {
     const aplicar = (imagem) => {
       const meta = pastasMeta[nome] || {};
       if (imagem !== undefined) meta.imagem = imagem;
+      meta.editado = new Date().toISOString();
+      if (!meta.criado) meta.criado = meta.editado;
       if (novo !== nome) {
         estoque.forEach(c => { if ((c.pasta || 'Geral') === nome) c.pasta = novo; });
         pastas[i] = novo;
@@ -2539,7 +2765,6 @@ function aplicarFiltros() {
   paginaEstoque = 0;
   const nome = (document.getElementById('fNomeBulk')?.value || '').toLowerCase().trim();
   const cor = (document.getElementById('fCorBulk')?.value || '').toLowerCase().trim();
-  const sort = document.getElementById('fSort')?.value || 'nome-az';
   const pastaAtiva = window.pastaAtiva || '';
 
   filtered = estoque.filter(c => {
@@ -2558,29 +2783,7 @@ function aplicarFiltros() {
     return true;
   });
 
-  filtered.sort((a, b) => {
-    if (sort === 'nome-az') return ORDEM_PT.compare(a.nome || '', b.nome || '');
-    if (sort === 'nome-za') return ORDEM_PT.compare(b.nome || '', a.nome || '');
-    if (sort === 'nomept-az') return ORDEM_PT.compare(a.nomePt || '', b.nomePt || '');
-    if (sort === 'nomept-za') return ORDEM_PT.compare(b.nomePt || '', a.nomePt || '');
-    if (sort === 'set-az') return ORDEM_PT.compare(a.set || '', b.set || '');
-    if (sort === 'set-za') return ORDEM_PT.compare(b.set || '', a.set || '');
-    if (sort === 'qtd-desc') return (b.qtd||0) - (a.qtd||0);
-    if (sort === 'qtd-asc') return (a.qtd||0) - (b.qtd||0);
-    if (sort === 'ml-desc') return (b.ml||0) - (a.ml||0);
-    if (sort === 'ml-asc') return (a.ml||0) - (b.ml||0);
-    if (sort === 'custo-desc') return (b.custo||0) - (a.custo||0);
-    if (sort === 'custo-asc') return (a.custo||0) - (b.custo||0);
-    if (sort === 'pvs-desc') return (b.pvs||0) - (a.pvs||0);
-    if (sort === 'pvs-asc') return (a.pvs||0) - (b.pvs||0);
-    if (sort === 'data-asc') return (a.data||'').localeCompare(b.data||'');
-    if (sort === 'data-desc') return (b.data||'').localeCompare(a.data||'');
-    if (sort === 'cor-az') return (a.cor||'').localeCompare(b.cor||'');
-    if (sort === 'estado-az') return (a.cond||'').localeCompare(b.cond||'');
-    if (sort === 'liq-az') return (a.liquidez||'').localeCompare(b.liquidez||'');
-    if (sort === 'lang-az') return (a.lang||'').localeCompare(b.lang||'');
-    return 0;
-  });
+  ordenarLista(filtered);
   renderEstoque();
 }
 
@@ -2591,6 +2794,10 @@ function limparFiltros() {
   if (nome) nome.value = '';
   if (cor) cor.value = '';
   if (sort) sort.value = 'nome-az';
+  sortKey = 'nome';
+  sortDir = 'asc';
+  sincronizarControlesOrdem();
+  document.querySelectorAll('[data-grid-k]').forEach(inp => { inp.value = ''; });
   const idp = document.getElementById('fIdpBulk');
   const cod = document.getElementById('fCodigoBulk');
   if (idp) idp.value = '';
@@ -2653,6 +2860,8 @@ function setViewMode(mode) {
   const grade = document.getElementById('estoqueGrade');
   if (tabela) tabela.style.display = mode === 'grid' ? 'none' : '';
   if (grade) grade.style.display = mode === 'grid' ? 'flex' : 'none';
+  const gf = document.getElementById('gradeFerramentas');
+  if (gf) gf.style.display = mode === 'grid' ? 'flex' : 'none';
   renderPastas();
   aplicarFiltros();
 }
@@ -2685,9 +2894,13 @@ function renderEstoque() {
     ? simples
     : (cliente ? detalhe.filter(c => !['codigo','obs','operacao','depara','ml','desconto','custo'].includes(c[0])) : detalhe));
 
-  thead.innerHTML = (viewMode === 'detail' && editar ? '<th class="checkbox-col"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>' : '') +
-    cols.map(c => `<th>${c[1]}<br><input type="text" class="col-filter" data-k="${c[0]}" placeholder="Filtrar" style="width:90%;font-size:0.75rem;margin-top:2px;"></th>`).join('') +
-    (viewMode === 'detail' && editar ? '<th></th>' : '');
+  const podeSelecionar = editar && viewMode !== 'socio' && viewMode !== 'grid';
+  thead.innerHTML = (podeSelecionar ? '<th class="checkbox-col"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)"></th>' : '') +
+    cols.map(c => {
+      const seta = sortKey === c[0] ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '';
+      return `<th><button type="button" class="th-sort" onclick="ordenarColuna('${c[0]}')">${c[1]}${seta}</button><br><input type="text" class="col-filter" data-k="${c[0]}" placeholder="Filtrar" style="width:90%;font-size:0.75rem;margin-top:2px;"></th>`;
+    }).join('') +
+    (podeSelecionar ? '<th></th>' : '');
 
   document.querySelectorAll('.col-filter').forEach(inp => {
     const k = inp.dataset.k;
@@ -2701,7 +2914,7 @@ function renderEstoque() {
       if (ev.key === 'Enter') ev.preventDefault();
     });
   });
-  if (filtroFoco) {
+  if (filtroFoco && viewMode !== 'grid') {
     const el = document.querySelector(`.col-filter[data-k="${filtroFoco.k}"]`);
     if (el) {
       el.focus();
@@ -2729,9 +2942,11 @@ function renderEstoque() {
     const grade = document.getElementById('estoqueGrade');
     const fatia = filtered.slice(inicio, fim);
     if (grade) {
-      grade.innerHTML = fatia.map(htmlTileEstoque).join('');
+      grade.innerHTML = fatia.map((c, j) => htmlTileEstoque(c, inicio + j)).join('');
       carregarScans(fatia, grade);
     }
+    sincronizarFiltrosGrade();
+    sincronizarControlesOrdem();
     atualizarResumo();
     return;
   }
@@ -2740,7 +2955,8 @@ function renderEstoque() {
   for (let i = inicio; i < fim; i++) {
     const c = filtered[i];
     const tr = document.createElement('tr');
-    let html = viewMode === 'detail' && editar ? `<td class="checkbox-col"><input type="checkbox" class="row-check" data-i="${i}"></td>` : '';
+    const podeSelecionar = editar && viewMode !== 'socio';
+    let html = podeSelecionar ? `<td class="checkbox-col"><input type="checkbox" class="row-check" data-i="${i}"></td>` : '';
     cols.forEach(([key]) => {
       let val = c[key] ?? '';
       if (key === 'ml' || key === 'custo' || key === 'pvs') val = formatMoney(val);
@@ -2755,7 +2971,7 @@ function renderEstoque() {
         html += `<td${popup}><input class="edit-input" data-i="${i}" data-k="${key}" value="${esc(val)}"></td>`;
       }
     });
-    if (viewMode === 'detail' && editar) html += `<td><button class="secondary small" style="background:#c41e3a;" onclick="removerLinha(${i})">×</button></td>`;
+    if (editar && viewMode !== 'socio') html += `<td><button class="secondary small" style="background:#c41e3a;" onclick="removerLinha(${i})">×</button></td>`;
     tr.innerHTML = html;
     frag.appendChild(tr);
   }
@@ -2789,12 +3005,17 @@ function renderEstoque() {
       }
     };
   });
+  sincronizarFiltrosGrade();
+  sincronizarControlesOrdem();
   atualizarResumo();
 }
 
-function htmlTileEstoque(c) {
+function htmlTileEstoque(c, i) {
   const pronto = typeof imagemScan === 'function' ? imagemScan(c, 'small') : '';
-  return '<div class="vitrine-tile card-name"' + attrsNome(c) + '>' +
+  const acoes = (podeEditar() && typeof i === 'number')
+    ? '<div class="tile-acoes"><input type="checkbox" class="row-check" data-i="' + i + '" title="Selecionar"><button type="button" class="tile-x" onclick="event.stopPropagation();removerLinha(' + i + ')">×</button></div>'
+    : '';
+  return '<div class="vitrine-tile card-name"' + attrsNome(c) + '>' + acoes +
     '<img class="scan-carta" alt="' + esc(c.nome) + '" data-nome="' + esc(c.nome) + '" data-setcode="' + esc(c.setCode || '') + '" data-edicao="' + esc(c.set || '') + '" data-extras="' + esc(c.extras || '') + '" data-numero="' + esc(numeroColetor(c)) + '" data-scryfall="' + esc(c.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">' +
     (c.extras ? '<div class="extras-tag">' + esc(c.extras) + '</div>' : '') +
     '<div class="nome">' + (parseInt(c.qtd, 10) || 1) + '× ' + esc(c.nome) + '</div>' +
