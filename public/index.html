@@ -143,7 +143,7 @@
   <img src="logo.png" alt="Cozinha Offline Store">
   <div>
     <h1>Cozinha Offline Store</h1>
-    <p>Gestão de estoque, pedidos e orçamentos · versão 12/12</p>
+    <p>Gestão de estoque, pedidos e orçamentos · versão 13/12</p>
   </div>
   <div id="quemEsta" style="margin-left:auto;text-align:right;font-size:0.9rem;"></div>
 </header>
@@ -887,6 +887,7 @@ async function enviarEstoqueAtual(forcar) {
   }
 }
 let filtered = [];
+const selecionadosEstoque = new Set();
 let orcamentoAtual = null;
 
 const CLASSE_A_PADRAO = `
@@ -2012,7 +2013,7 @@ function excluirPasta(i) {
 }
 
 function excluirSelecionados() {
-  const marcados = [...document.querySelectorAll('.row-check:checked')].map(cb => filtered[+cb.dataset.i]).filter(Boolean);
+  const marcados = filtered.filter(c => selecionadosEstoque.has(c));
   if (!marcados.length) {
     alert('Marque pelo menos um item.');
     return;
@@ -2020,6 +2021,7 @@ function excluirSelecionados() {
   const amostra = marcados.slice(0, 5).map(c => c.nome).join(', ');
   if (!confirm(`Excluir ${marcados.length} item(ns)?\n${amostra}${marcados.length > 5 ? '...' : ''}\n\nNão dá para desfazer.`)) return;
   const apagar = new Set(marcados);
+  marcados.forEach(c => selecionadosEstoque.delete(c));
   estoque = estoque.filter(c => !apagar.has(c));
   renderPastas();
   aplicarFiltros();
@@ -2400,26 +2402,22 @@ function baixarCsvCartas(cartas, formato, nomeBase) {
 function transferirSelecionados() {
   const bruto = (document.getElementById('transferPasta').value || '').trim();
   const destino = pastas.find(p => p.toLowerCase() === bruto.toLowerCase());
-  if (!destino) { alert('Digite o nome de uma pasta que já existe e escolha uma das sugestões.'); return; }
-  let count = 0;
-  document.querySelectorAll('.row-check:checked').forEach(cb => {
-    const i = +cb.dataset.i;
-    if (filtered[i]) {
-      filtered[i].pasta = destino;
-      const oi = estoque.indexOf(filtered[i]);
-      if (oi >= 0) estoque[oi].pasta = destino;
-      count++;
-    }
+  if (!destino) { alert('Digite o nome da pasta que já existe e escolha uma das sugestões.'); return; }
+  const alvos = filtered.filter(c => selecionadosEstoque.has(c));
+  if (!alvos.length) { alert('Marque pelo menos um item da lista. A transferência não usa o filtro inteiro.'); return; }
+  if (!confirm('Transferir ' + alvos.length + ' item(ns) selecionado(s) para "' + destino + '"?')) return;
+  alvos.forEach(c => {
+    c.pasta = destino;
+    selecionadosEstoque.delete(c);
   });
-  if (count === 0) { alert('Marque pelo menos um item.'); return; }
   if (!pastasMeta[destino]) pastasMeta[destino] = {};
   pastasMeta[destino].editado = new Date().toISOString();
   if (!pastasMeta[destino].criado) pastasMeta[destino].criado = pastasMeta[destino].editado;
   salvarPastasMeta();
   renderPastas();
-  renderEstoque();
+  aplicarFiltros();
   salvarEstoqueServidor();
-  alert(count + ' item(ns) transferido(s).');
+  alert(alvos.length + ' item(ns) transferido(s).');
 }
 
 function filtrarPorPasta(nome) {
@@ -2939,6 +2937,8 @@ function renderEstoque() {
   if (viewMode === 'grid') {
     thead.innerHTML = '';
     tbody.innerHTML = '';
+    const tabelaOff = document.getElementById('estoqueTable');
+    if (tabelaOff && tabelaOff.tBodies[0]) tabelaOff.tBodies[0].innerHTML = '';
     const grade = document.getElementById('estoqueGrade');
     const fatia = filtered.slice(inicio, fim);
     if (grade) {
@@ -2951,12 +2951,14 @@ function renderEstoque() {
     return;
   }
 
+  const gradeOff = document.getElementById('estoqueGrade');
+  if (gradeOff) gradeOff.innerHTML = '';
   const frag = document.createDocumentFragment();
   for (let i = inicio; i < fim; i++) {
     const c = filtered[i];
     const tr = document.createElement('tr');
     const podeSelecionar = editar && viewMode !== 'socio';
-    let html = podeSelecionar ? `<td class="checkbox-col"><input type="checkbox" class="row-check" data-i="${i}"></td>` : '';
+    let html = podeSelecionar ? `<td class="checkbox-col">${htmlCheck(i, c)}</td>` : '';
     cols.forEach(([key]) => {
       let val = c[key] ?? '';
       if (key === 'ml' || key === 'custo' || key === 'pvs') val = formatMoney(val);
@@ -3013,7 +3015,7 @@ function renderEstoque() {
 function htmlTileEstoque(c, i) {
   const pronto = typeof imagemScan === 'function' ? imagemScan(c, 'small') : '';
   const acoes = (podeEditar() && typeof i === 'number')
-    ? '<div class="tile-acoes"><input type="checkbox" class="row-check" data-i="' + i + '" title="Selecionar"><button type="button" class="tile-x" onclick="event.stopPropagation();removerLinha(' + i + ')">×</button></div>'
+    ? '<div class="tile-acoes">' + htmlCheck(i, c) + '<button type="button" class="tile-x" onclick="event.stopPropagation();removerLinha(' + i + ')">×</button></div>'
     : '';
   return '<div class="vitrine-tile card-name"' + attrsNome(c) + '>' + acoes +
     '<img class="scan-carta" alt="' + esc(c.nome) + '" data-nome="' + esc(c.nome) + '" data-setcode="' + esc(c.setCode || '') + '" data-edicao="' + esc(c.set || '') + '" data-extras="' + esc(c.extras || '') + '" data-numero="' + esc(numeroColetor(c)) + '" data-scryfall="' + esc(c.scryfallId || '') + '"' + (pronto ? ' src="' + pronto + '"' : '') + ' onerror="if(!this.dataset.fb&&this.src.indexOf(\'/front/\')>=0){this.dataset.fb=\'1\';this.src=this.src.replace(\'/front/\',\'/back/\');}">' +
@@ -3029,6 +3031,7 @@ function removerLinha(i) {
   const msg = `Tem certeza que deseja excluir ${item.nome || ''} (${item.set || '-'}, ${item.lang || '-'}, ${item.cond || '-'}, ${item.extras || '-'}) do estoque?`;
   if (!confirm(msg)) return;
   registrarAuditoria('Excluiu carta', (item.nome || '') + ' · ' + (item.codigo || ''));
+  selecionadosEstoque.delete(item);
   filtered.splice(i, 1);
   const oi = estoque.indexOf(item);
   if (oi >= 0) estoque.splice(oi, 1);
@@ -3072,8 +3075,29 @@ function adicionarManual() {
   alert(`Item adicionado na pasta "${pasta}".`);
 }
 
+function alternarSelecao(cb) {
+  const c = filtered[+cb.dataset.i];
+  if (!c) return;
+  if (cb.checked) selecionadosEstoque.add(c);
+  else selecionadosEstoque.delete(c);
+}
+
+function htmlCheck(i, c) {
+  return '<input type="checkbox" class="row-check" data-i="' + i + '"' + (selecionadosEstoque.has(c) ? ' checked' : '') + ' onchange="alternarSelecao(this)">';
+}
+
 function toggleSelectAll(cb) {
-  document.querySelectorAll('.row-check').forEach(c => c.checked = cb.checked);
+  const inicio = paginaEstoque * POR_PAGINA;
+  const fim = Math.min(inicio + POR_PAGINA, filtered.length);
+  for (let i = inicio; i < fim; i++) {
+    if (cb.checked) selecionadosEstoque.add(filtered[i]);
+    else selecionadosEstoque.delete(filtered[i]);
+  }
+  const raiz = viewMode === 'grid' ? '#estoqueGrade' : '#estoqueTable';
+  document.querySelectorAll(raiz + ' .row-check').forEach(el => {
+    const c = filtered[+el.dataset.i];
+    el.checked = !!(c && selecionadosEstoque.has(c));
+  });
 }
 
 function aplicarBulk() {
@@ -3088,8 +3112,7 @@ function aplicarBulk() {
   let count = 0;
   filtered.forEach((c, i) => {
     const isEmpty = !c[field] && c[field] !== 0;
-    const cb = document.querySelector(`.row-check[data-i="${i}"]`);
-    const selected = cb?.checked;
+    const selected = selecionadosEstoque.has(c);
     if (target === 'todos' || (target === 'vazias' && isEmpty) || (target === 'selecionadas' && selected)) {
       c[field] = val;
       if (field === 'set' || field === 'setCode' || field === 'nome' || field === 'nomePt') c.scryfallId = '';
@@ -4306,8 +4329,7 @@ function aplicarCodigoMassa() {
   let count = 0;
   filtered.forEach((c, i) => {
     const vazio = !String(c.codigo || '').trim();
-    const cb = document.querySelector(`.row-check[data-i="${i}"]`);
-    if (target === 'todos' || (target === 'vazias' && vazio) || (target === 'selecionadas' && cb && cb.checked)) {
+    if (target === 'todos' || (target === 'vazias' && vazio) || (target === 'selecionadas' && selecionadosEstoque.has(c))) {
       c.codigo = alvo.codigo;
       count++;
     }
